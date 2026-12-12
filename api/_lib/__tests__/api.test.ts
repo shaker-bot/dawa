@@ -3,7 +3,7 @@
  */
 import { generateKeyPairSync, sign } from 'node:crypto';
 
-import { type CareStore, type Deps, handleAccount, handleCare, type SavedCare } from '../handlers';
+import { type CareStore, ConfigError, type Deps, handleAccount, handleCare, type SavedCare } from '../handlers';
 import { verifyAccessToken } from '../token';
 
 const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
@@ -115,7 +115,6 @@ describe('API handlers', () => {
 
 describe('server setup errors', () => {
   it('answers with the missing setting instead of crashing', async () => {
-    const { ConfigError } = await import('../handlers');
     jest.spyOn(console, 'error').mockImplementation(() => undefined);
     const res = await handleCare(new Request('https://dawa.test/api/care'), () => {
       throw new ConfigError('DATABASE_URL is not set.');
