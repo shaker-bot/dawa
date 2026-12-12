@@ -56,6 +56,8 @@ Run `npx eas-cli@latest build:configure` once first to create `eas.json`. The fi
 
 For the web, `npm run export:web` writes a static single-page app to `dist/`. Any static host works, as long as unknown paths are served `index.html`.
 
+To host it on Vercel, import this repo as a project in the Vercel dashboard. [`vercel.json`](vercel.json) sets the build command, the output folder and the rewrite that sends every path to the app, so the default settings work. Set the project's Node.js version to 22.x or newer. You can also deploy from your computer with the Vercel CLI: `vercel` for a preview and `vercel --prod` for production. No environment variables are needed.
+
 ## Where the drug information comes from
 
 All sources are free, public, and need no API key. Everything fetched is cached on the device for 30 days.
