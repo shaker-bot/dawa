@@ -1,104 +1,107 @@
-# claudeopt ⚡
+# Dawa
 
-A terminal UI for applying Claude Code settings optimized for **token efficiency and lower cost**. Select a profile, preview the JSON, and apply it to `~/.claude/settings.json` in seconds.
+A medication tracker for people who look after someone else's medicines: a parent, a partner, a child.
 
-![claudeopt screenshot placeholder — run `uv run claudeopt` to see it live]
+- **People and medicines.** Add each person you care for, their allergies, and their medicines. Medicine names are searched in the US National Library of Medicine's RxNorm list, so you pick the exact strength and form. Anything not listed (vitamins, herbal products) can be added as typed.
+- **Today.** Every dose due today, grouped by time, with Given and Skip buttons, an undo, and who gave it. As-needed medicines show when the next dose is allowed.
+- **Side effects.** Each medicine shows its FDA label: the boxed warning, the most common side effects, and the full warnings and adverse reaction sections.
+- **Interactions.** Each person's medicines are checked against each other and against their allergies. A finding shows what the label says, quoted, with a link to the label on DailyMed.
+- **Refills and reminders.** Track pills on hand and get a refill warning. Reminders are sent as phone notifications.
+- **Dark mode.** Follows the device or browser setting by default. You can choose Light or Dark in Settings.
 
----
+It runs on iOS, Android and the web from one codebase ([Expo](https://expo.dev) and React Native, routes with Expo Router).
 
-## What it does
+## Running it
 
-`claudeopt` presents four pre-tuned optimization profiles for [Claude Code](https://claude.ai/code). Each profile sets the default model, verbosity, commit attribution, and session cleanup to different cost/capability trade-offs. Settings are written to `~/.claude/settings.json` (your existing hooks, permissions, and other keys are always preserved).
-
----
-
-## Requirements
-
-- **Python 3.11+**
-- **uv** — fast Python package manager
-
-Install `uv` if you don't have it:
-```bash
-curl -LsSf https://astral.sh/uv/install.sh | sh
-```
-
----
-
-## Quick start
+Requires Node 22.13 or later.
 
 ```bash
-git clone <this-repo> claudeopt
-cd claudeopt
-uv sync          # installs textual, rich, and hatchling into .venv
-uv run claudeopt # launches the TUI
+npm install
 ```
 
----
+```bash
+npx expo start
+```
 
-## Optimization profiles
+Then press `w` for the web, `i` for the iOS simulator, `a` for the Android emulator, or scan the QR code with the Expo Go app on a phone.
 
-| Profile | Emoji | Model | verbose | includeCoAuthoredBy | Cost |
-|---|---|---|---|---|---|
-| Max Efficiency | 🚀 | claude-haiku-4-5-20251001 | false | false | ░░░░ (lowest) |
-| Smart Default | ⚡ | claude-sonnet-4-6 | false | false | ██░░ |
-| Developer Mode | 🔧 | claude-sonnet-4-6 | true | true | ███░ |
-| Full Power | 💎 | claude-opus-4-8 | true | true | ████ (highest) |
+### Checks
 
-**Token savings of note:**
-- `verbose: false` — suppresses detailed tool-call output in Claude's context window
-- `includeCoAuthoredBy: false` — removes the trailing `Co-authored-by:` line from every git commit message Claude writes
-- Haiku vs Opus — roughly 20× cheaper per token at the API level
+```bash
+npm test            # unit tests: label parsing, interaction matching, schedules, the store
+npm run typecheck
+npm run lint
+npm run fixtures    # re-downloads the 10 drug profiles the tests use, and prints what the checker finds
+```
 
----
+`npm run fixtures` calls the live drug APIs. Behind a proxy, set `NODE_USE_ENV_PROXY=1`.
 
-## Keyboard shortcuts
+### Building for the stores
 
-| Key | Action |
-|---|---|
-| `1` – `4` | Select profile |
-| `a` | Apply selected profile |
-| `e` | Open advanced per-field editor |
-| `?` | Show help toast |
-| `q` / `Ctrl+Q` | Quit |
-| `Escape` | Cancel / go back |
-| `Ctrl+S` | Save (in advanced mode) |
+Builds and store uploads use [EAS](https://docs.expo.dev/eas/), so no local Xcode or Android Studio is needed:
 
----
+```bash
+npx eas-cli@latest build --profile development --platform all
+```
 
-## How settings are applied
+```bash
+npx eas-cli@latest build --profile production --platform all
+```
 
-1. Reads your current `~/.claude/settings.json` (or creates it if absent).
-2. **Backs up** the existing file to `~/.claude/backups/settings_<timestamp>.json`.
-3. Merges the profile's managed keys (`model`, `verbose`, `includeCoAuthoredBy`, `cleanupPeriodDays`, `theme`) into the existing JSON — all other keys (hooks, permissions, env vars, etc.) are **preserved untouched**.
-4. Writes atomically via a `.tmp` rename so a mid-write crash can't corrupt the file.
+```bash
+npx eas-cli@latest submit --platform all
+```
 
----
+Run `npx eas-cli@latest build:configure` once first to create `eas.json`. The first build asks for a bundle identifier (for example `com.yourname.dawa`). Publishing needs an Apple Developer account and a Google Play developer account.
 
-## Advanced mode
+For the web, `npm run export:web` writes a static single-page app to `dist/`. Any static host works, as long as unknown paths are served `index.html`.
 
-Press `e` from the main screen to open the per-field editor. You can independently set each setting — live JSON preview updates as you type. Press `Ctrl+S` or click **Save** to write, or `Escape` to go back without saving.
+## Where the drug information comes from
 
----
+All sources are free, public, and need no API key. Everything fetched is cached on the device for 30 days.
+
+| What | Source |
+| --- | --- |
+| Medicine names, strengths, ingredients, brands | [RxNorm](https://lhncbc.nlm.nih.gov/RxNav/APIs/RxNormAPIs.html) (National Library of Medicine) |
+| Drug classes and mechanisms (e.g. "NSAID", "CYP3A4 inhibitor") | [RxClass](https://lhncbc.nlm.nih.gov/RxNav/APIs/RxClassAPIs.html), from DailyMed |
+| Side effects, warnings, interaction sections | [openFDA drug labels](https://open.fda.gov/apis/drug/label/) |
+
+### How the interaction check works, and its limits
+
+The National Library of Medicine's free interaction API was shut down in 2024, and the remaining interaction databases are licensed. So Dawa reads the labels themselves:
+
+1. For each pair of a person's medicines, it searches each label's interaction, contraindication and boxed warning sections for the other medicine's ingredients, brand names, drug classes and mechanisms.
+2. The wording nearest the mention sets the level: **Strong warning** ("contraindicated", "avoid"), **Caution** ("monitor", "may increase"), **Mentioned**, or **Studied: no significant effect**. On over-the-counter labels, the section sets it: "Do not use" is a strong warning, "Ask a doctor" is a caution.
+3. It also flags the same ingredient in two medicines (for example two products with acetaminophen), two medicines from the same class, and medicines that match an allergy.
+
+This finds what the labels say. It is not a clinical severity rating, and it can miss interactions a label doesn't name, or that a label describes with words the checker doesn't know. The app says this wherever findings are shown, and tells people to ask a pharmacist.
+
+Code: [`src/lib/drugs/`](src/lib/drugs/). Tests run against real labels saved in [`src/lib/drugs/__fixtures__/`](src/lib/drugs/__fixtures__/).
+
+## Data and privacy
+
+Everything is stored on the device (AsyncStorage on phones, local storage on the web). There is no account and no server. The drug lookups send only medicine names and RxNorm IDs to the public APIs above. Settings has an "Erase all data" button.
 
 ## Project layout
 
 ```
-src/claudeopt/
-  app.py                  Entry point (ClaudeOptApp)
-  theme.py                Teal/cyan color theme (no purple)
-  models.py               Profile definitions and ClaudeSettings dataclass
-  settings_io.py          Read / backup / atomic-write ~/.claude/settings.json
-  screens/
-    main_screen.py        Profile cards + live preview
-    advanced_screen.py    Per-field editor
-    confirm_modal.py      Apply confirmation dialog
-  widgets/
-    profile_card.py       Clickable profile card with cost bar
-    settings_preview.py   Syntax-highlighted JSON preview
+src/app/          screens (Expo Router: every file is a route)
+src/lib/drugs/    RxNorm, RxClass and openFDA clients, label parsing, the interaction checker
+src/lib/          data model, schedules, reminders
+src/store/        app state (zustand, saved to the device) and the drug information cache
+src/ui/           shared components, theme (light and dark), forms
+scripts/          fetch-fixtures.ts
 ```
 
----
+## Not done yet
 
-## License
+- **Sharing between caregivers.** Several people looking after one person, seeing the same doses. The plan is Supabase (accounts, a shared database, row-level security per household). This needs a Supabase project.
+- **Reminders on the web.** Reminders work on iOS and Android only.
+- **Scanning a pill bottle** to add a medicine.
+- **A licensed interaction database** (such as First Databank or Medi-Span) for clinical severity ratings, if the app is published widely.
+- **App icon and splash artwork.** The current images are Expo's defaults.
+- **Native testing.** The web app and the unit tests have been run; the iOS and Android builds have not been tried on a device yet.
 
-MIT
+## Disclaimer
+
+Dawa is not medical advice. Drug information comes from FDA labels and may be incomplete or out of date. Always check with a doctor or pharmacist.
