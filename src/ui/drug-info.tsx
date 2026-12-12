@@ -1,13 +1,27 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native';
 
 import type { Excerpt, Finding } from '@/lib/drugs/interactions';
 import type { DrugProfile, LabelSection } from '@/lib/drugs/types';
 
 import { Badge, Card, Notice, T } from './components';
-import { radius, space, strengthStyle, useColors } from './theme';
+import { FadeIn } from './motion';
+import { family, motion, radius, space, strengthStyle, useColors } from './theme';
+
+const rotateTransition = (Platform.OS === 'web'
+  ? { transitionProperty: 'transform', transitionDuration: `${motion.base}ms`, transitionTimingFunction: `cubic-bezier(${motion.ease.join(',')})` }
+  : {}) as ViewStyle;
+
+/** A chevron that turns to show whether a section is open. */
+function Chevron({ open, color, size }: { open: boolean; color: string; size: number }) {
+  return (
+    <View style={[{ transform: [{ rotate: open ? '180deg' : '0deg' }] }, rotateTransition]}>
+      <Ionicons name="chevron-down" size={size} color={color} />
+    </View>
+  );
+}
 
 export function openLink(url: string) {
   WebBrowser.openBrowserAsync(url).catch(() => undefined);
@@ -19,7 +33,7 @@ function LinkText({ label, url }: { label: string; url: string }) {
     <Text
       accessibilityRole="link"
       onPress={() => openLink(url)}
-      style={{ color: c.primary, fontWeight: '600', textDecorationLine: 'underline' }}>
+      style={{ color: c.primary, fontFamily: family.sansSemiBold, textDecorationLine: 'underline' }}>
       {label}
     </Text>
   );
@@ -31,11 +45,11 @@ export function HighlightedExcerpt({ excerpt }: { excerpt: Excerpt }) {
   const match = excerpt.text.slice(excerpt.matchStart, excerpt.matchEnd);
   const after = excerpt.text.slice(excerpt.matchEnd);
   return (
-    <View style={[styles.quote, { borderLeftColor: c.border }]}>
+    <View style={[styles.quote, { borderLeftColor: c.borderStrong }]}>
       <T variant="small">{excerpt.sectionTitle}</T>
-      <Text style={{ color: c.text, fontSize: 15, lineHeight: 22 }} selectable>
+      <Text style={{ color: c.text, fontSize: 15, lineHeight: 22, fontFamily: family.sans }} selectable>
         {before}
-        <Text style={{ backgroundColor: c.highlight, fontWeight: '700' }}>{match}</Text>
+        <Text style={{ backgroundColor: c.highlight, fontFamily: family.sansBold }}>{match}</Text>
         {after}
       </Text>
     </View>
@@ -55,7 +69,7 @@ export function FindingCard({ finding, startOpen = false }: { finding: Finding; 
   };
 
   return (
-    <Card style={{ borderLeftWidth: 4, borderLeftColor: s.color }}>
+    <Card>
       <View style={styles.findingHeader}>
         <Badge label={s.label} color={s.color} background={s.background} />
         <T variant="small">{kindLabel[finding.kind]}</T>
@@ -68,15 +82,15 @@ export function FindingCard({ finding, startOpen = false }: { finding: Finding; 
           accessibilityState={{ expanded: open }}
           onPress={() => setOpen((v) => !v)}
           style={styles.toggle}>
-          <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={16} color={c.primary} />
-          <Text style={{ color: c.primary, fontWeight: '600' }}>
+          <Chevron open={open} color={c.primary} size={16} />
+          <Text style={{ color: c.primary, fontFamily: family.sansSemiBold }}>
             {open ? 'Hide what the labels say' : 'Show what the labels say'}
           </Text>
         </Pressable>
       ) : null}
       {open
         ? finding.evidence.map((e) => (
-            <View key={`${e.labelMedId}-${e.mentionedMedId}`} style={{ gap: space.sm }}>
+            <FadeIn key={`${e.labelMedId}-${e.mentionedMedId}`} style={{ gap: space.sm }}>
               <T variant="small">
                 {e.labelTitle} label · <LinkText label="Full label on DailyMed" url={e.labelUrl} />
               </T>
@@ -88,7 +102,7 @@ export function FindingCard({ finding, startOpen = false }: { finding: Finding; 
                   Matched by type of medicine, not by name. Check the passage applies to this medicine.
                 </T>
               ) : null}
-            </View>
+            </FadeIn>
           ))
         : null}
     </Card>
@@ -108,12 +122,14 @@ function Section({ section }: { section: LabelSection }) {
         <T variant="body" style={{ fontWeight: '600', flex: 1 }}>
           {section.title}
         </T>
-        <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={18} color={c.muted} />
+        <Chevron open={open} color={c.muted} size={18} />
       </Pressable>
       {open ? (
-        <T variant="body" selectable style={{ fontSize: 15 }}>
-          {section.text}
-        </T>
+        <FadeIn>
+          <T variant="body" selectable style={{ fontSize: 15 }}>
+            {section.text}
+          </T>
+        </FadeIn>
       ) : null}
     </View>
   );
@@ -172,7 +188,7 @@ export function Disclaimer() {
 }
 
 const styles = StyleSheet.create({
-  quote: { borderLeftWidth: 3, paddingLeft: space.md, gap: 2 },
+  quote: { borderLeftWidth: 2, paddingLeft: space.md, gap: 2 },
   findingHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm },
   toggle: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36 },
   section: { borderBottomWidth: StyleSheet.hairlineWidth, paddingVertical: space.sm, gap: space.sm },

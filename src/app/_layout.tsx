@@ -7,7 +7,8 @@ import { Appearance, Platform, StyleSheet, View } from 'react-native';
 import { configureReminderHandling, remindersSupported, syncReminders } from '@/lib/reminders';
 import { useCare } from '@/store/care';
 import { useDrugCache } from '@/store/drugs';
-import { useColors, useScheme } from '@/ui/theme';
+import { useAppFonts } from '@/ui/fonts';
+import { family, useColors, useScheme } from '@/ui/theme';
 
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
 configureReminderHandling();
@@ -64,12 +65,14 @@ export default function RootLayout() {
   const scheme = useScheme();
   const c = useColors();
   const hydrated = useHydrated();
+  const fontsReady = useAppFonts();
+  const ready = hydrated && fontsReady;
   useReminderSync(hydrated);
   useApplyAppearance(scheme, c.background);
 
   useEffect(() => {
-    if (hydrated) SplashScreen.hideAsync().catch(() => undefined);
-  }, [hydrated]);
+    if (ready) SplashScreen.hideAsync().catch(() => undefined);
+  }, [ready]);
 
   const base = scheme === 'dark' ? DarkTheme : DefaultTheme;
   const theme = {
@@ -83,8 +86,10 @@ export default function RootLayout() {
       <Stack
         screenOptions={{
           headerTintColor: c.primary,
-          headerTitleStyle: { color: c.text },
-          headerStyle: { backgroundColor: c.card },
+          headerTitleStyle: { color: c.text, fontFamily: family.display, fontSize: 20 },
+          headerBackTitleStyle: { fontFamily: family.sansMedium },
+          headerStyle: { backgroundColor: c.background },
+          headerShadowVisible: false,
           contentStyle: { backgroundColor: c.background },
           headerBackTitle: 'Back',
         }}>
@@ -97,8 +102,8 @@ export default function RootLayout() {
         <Stack.Screen name="med/[id]/index" options={{ title: '' }} />
         <Stack.Screen name="med/[id]/edit" options={{ title: 'Edit medicine', presentation: 'modal' }} />
       </Stack>
-      {/* Covers the first frame on the web, where there is no splash screen, until saved data has loaded. */}
-      {!hydrated ? <View style={[StyleSheet.absoluteFill, { backgroundColor: c.background }]} /> : null}
+      {/* Covers the first frame on the web, where there is no splash screen, until saved data and fonts have loaded. */}
+      {!ready ? <View style={[StyleSheet.absoluteFill, { backgroundColor: c.background }]} /> : null}
     </ThemeProvider>
   );
 }
