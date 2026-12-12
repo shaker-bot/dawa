@@ -37,7 +37,7 @@ export default function SettingsScreen() {
   };
 
   return (
-    <Screen>
+    <Screen title="Settings" eyebrow="This device">
       <SectionTitle>You</SectionTitle>
       <Card>
         <Field

@@ -5,7 +5,7 @@ import { View } from 'react-native';
 import { daysOfSupply, describeSchedule, needsRefill, shortName } from '@/lib/schedule';
 import { useCare } from '@/store/care';
 import { useSafetyCheck } from '@/store/drugs';
-import { Badge, Button, Card, Chip, Divider, EmptyState, Loading, Notice, Row, Screen, SectionTitle, T } from '@/ui/components';
+import { Badge, Button, Card, Chip, Divider, EmptyState, Loading, Monogram, Notice, Row, Screen, SectionTitle, T } from '@/ui/components';
 import { Disclaimer, FindingCard } from '@/ui/drug-info';
 import { space, useColors } from '@/ui/theme';
 
@@ -39,6 +39,16 @@ export default function PersonScreen() {
           ),
         }}
       />
+
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
+        <Monogram name={person.name} color={person.color} size={52} />
+        <View style={{ flex: 1, gap: 2 }}>
+          <T variant="label">{`${active.length} active ${active.length === 1 ? 'medicine' : 'medicines'}`}</T>
+          <T variant="title" accessibilityRole="header">
+            {person.name}
+          </T>
+        </View>
+      </View>
 
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, alignItems: 'center' }}>
         <T variant="small" style={{ fontWeight: '600' }}>

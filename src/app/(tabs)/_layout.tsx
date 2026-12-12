@@ -1,41 +1,26 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { Tabs } from 'expo-router/js-tabs';
+import { useWindowDimensions } from 'react-native';
 
-import { useColors } from '@/ui/theme';
+import { TabBar } from '@/ui/tab-bar';
+import { useColors, wideBreakpoint } from '@/ui/theme';
 
 export default function TabsLayout() {
   const c = useColors();
+  const { width } = useWindowDimensions();
+  const wide = width >= wideBreakpoint;
   return (
     <Tabs
+      tabBar={(props) => <TabBar {...props} />}
       screenOptions={{
-        tabBarActiveTintColor: c.primary,
-        tabBarInactiveTintColor: c.muted,
-        tabBarStyle: { backgroundColor: c.card, borderTopColor: c.border },
-        headerStyle: { backgroundColor: c.card },
-        headerTitleStyle: { color: c.text },
+        // Tab screens draw their own large serif titles, so the navigation header is hidden.
+        headerShown: false,
+        tabBarPosition: wide ? 'left' : 'bottom',
+        animation: 'fade',
         sceneStyle: { backgroundColor: c.background },
       }}>
-      <Tabs.Screen
-        name="index"
-        options={{
-          title: 'Today',
-          tabBarIcon: ({ color, size }) => <Ionicons name="today-outline" color={color as string} size={size} />,
-        }}
-      />
-      <Tabs.Screen
-        name="people"
-        options={{
-          title: 'People',
-          tabBarIcon: ({ color, size }) => <Ionicons name="people-outline" color={color as string} size={size} />,
-        }}
-      />
-      <Tabs.Screen
-        name="settings"
-        options={{
-          title: 'Settings',
-          tabBarIcon: ({ color, size }) => <Ionicons name="settings-outline" color={color as string} size={size} />,
-        }}
-      />
+      <Tabs.Screen name="index" options={{ title: 'Today' }} />
+      <Tabs.Screen name="people" options={{ title: 'People' }} />
+      <Tabs.Screen name="settings" options={{ title: 'Settings' }} />
     </Tabs>
   );
 }
