@@ -20,6 +20,9 @@ export interface CareStore {
   remove(userId: string): Promise<void>;
 }
 
+/** A missing server setting, such as an environment variable. Its message names no secret. */
+export class ConfigError extends Error {}
+
 export interface Deps {
   verify(token: string): Promise<TokenClaims>;
   store: CareStore;
@@ -46,17 +49,21 @@ async function authenticate(request: Request, deps: Deps): Promise<TokenClaims |
   }
 }
 
-async function guard(run: () => Promise<Response>): Promise<Response> {
+/** Deps, or a function that builds them, so a setup error becomes a JSON error, not a crash. */
+type DepsSource = Deps | (() => Deps);
+
+async function guard(source: DepsSource, run: (deps: Deps) => Promise<Response>): Promise<Response> {
   try {
-    return await run();
+    return await run(typeof source === 'function' ? source() : source);
   } catch (error) {
     console.error(error);
+    if (error instanceof ConfigError) return json({ error: `Server setup: ${error.message}` }, 500);
     return json({ error: 'Something went wrong on the server.' }, 500);
   }
 }
 
-export function handleCare(request: Request, deps: Deps): Promise<Response> {
-  return guard(async () => {
+export function handleCare(request: Request, source: DepsSource): Promise<Response> {
+  return guard(source, async (deps) => {
     if (request.method !== 'GET' && request.method !== 'PUT') return json({ error: 'Method not allowed.' }, 405);
     const claims = await authenticate(request, deps);
     if (claims instanceof Response) return claims;
@@ -84,8 +91,8 @@ export function handleCare(request: Request, deps: Deps): Promise<Response> {
   });
 }
 
-export function handleAccount(request: Request, deps: Deps): Promise<Response> {
-  return guard(async () => {
+export function handleAccount(request: Request, source: DepsSource): Promise<Response> {
+  return guard(source, async (deps) => {
     if (request.method !== 'DELETE') return json({ error: 'Method not allowed.' }, 405);
     const claims = await authenticate(request, deps);
     if (claims instanceof Response) return claims;

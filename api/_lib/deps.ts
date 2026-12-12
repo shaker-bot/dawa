@@ -9,12 +9,12 @@
  */
 import { Pool } from 'pg';
 
-import type { CareStore, Deps, SavedCare } from './handlers';
+import { type CareStore, ConfigError, type Deps, type SavedCare } from './handlers';
 import { jwksFetcher, verifyAccessToken } from './token';
 
 function required(name: string): string {
   const value = process.env[name]?.trim();
-  if (!value) throw new Error(`${name} is not set.`);
+  if (!value) throw new ConfigError(`${name} is not set in this deployment's environment variables.`);
   return value;
 }
 
