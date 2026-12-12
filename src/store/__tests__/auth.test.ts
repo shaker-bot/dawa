@@ -101,4 +101,36 @@ describe('auth store', () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(store.getState()).toMatchObject({ status: 'signed-out', error: 'Your session has ended. Please sign in again.' });
   });
+
+  it('deletes the account through the API, then forgets it on this device', async () => {
+    const calls: { url: string; method: string; auth: string }[] = [];
+    const fetchMock = jest.fn(async (url: string, init: RequestInit = {}) => {
+      const headers = init.headers as Record<string, string>;
+      calls.push({ url, method: init.method ?? 'GET', auth: headers.authorization });
+      const body = init.method === 'DELETE' ? { deleted: true } : { data: null, savedAt: null };
+      return new Response(JSON.stringify(body), { status: 200 });
+    });
+    const realFetch = global.fetch;
+    global.fetch = fetchMock as unknown as typeof fetch;
+    try {
+      const { client } = fakeClient({ restore: jest.fn(async () => sam) });
+      const store = createAuthStore(config, client, 'https://dawa.test');
+      expect(store.getState().canDeleteAccount).toBe(true);
+      await store.getState().start();
+      useCare.getState().addPerson({ name: 'Mom', allergies: [] });
+
+      await store.getState().deleteAccount();
+      expect(calls).toContainEqual({ url: 'https://dawa.test/api/account', method: 'DELETE', auth: 'Bearer token' });
+      expect(store.getState()).toMatchObject({ status: 'signed-out', user: null });
+      expect(client.signOut).toHaveBeenCalledWith({ endSession: false });
+      expect(await AsyncStorage.getItem('dawa-care:user_sam')).toBeNull();
+    } finally {
+      global.fetch = realFetch;
+    }
+  });
+
+  it('cannot delete accounts without the API', () => {
+    const { client } = fakeClient();
+    expect(createAuthStore(config, client).getState().canDeleteAccount).toBe(false);
+  });
 });

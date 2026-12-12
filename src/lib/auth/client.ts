@@ -140,11 +140,11 @@ export function createAuthClient(config: AuthConfig): AuthClient {
       return session.user;
     },
 
-    async signOut() {
+    async signOut({ endSession = true } = {}) {
       const account = await forget();
       await AsyncStorage.setItem(SIGNED_OUT_FLAG, '1');
       // Ends the session at WorkOS too. Best effort: the device has already forgotten it.
-      if (account?.sessionId) {
+      if (endSession && account?.sessionId) {
         fetch(logoutUrl(config.apiUrl, account.sessionId)).catch(() => undefined);
       }
     },

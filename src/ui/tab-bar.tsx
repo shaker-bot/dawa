@@ -4,6 +4,8 @@ import { useEffect, useState } from 'react';
 import { type LayoutChangeEvent, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSpring } from 'react-native-reanimated';
 
+import { useDataSynced } from '@/store/auth';
+
 import type { IconName } from './components';
 import { family, motion, radius, space, useColors } from './theme';
 
@@ -19,6 +21,7 @@ export const TAB_ICONS: Record<string, [IconName, IconName]> = {
  */
 export function TabBar({ state, descriptors, emitter, navigateToTab, insets }: BottomTabBarProps) {
   const c = useColors();
+  const synced = useDataSynced();
   const reduced = useReducedMotion();
   const position = descriptors[state.routes[state.index].key].options.tabBarPosition ?? 'bottom';
   const rail = position === 'left';
@@ -101,7 +104,7 @@ export function TabBar({ state, descriptors, emitter, navigateToTab, insets }: B
         })}
       </View>
       {rail ? (
-        <Text style={[styles.railFoot, { color: c.muted }]}>Kept on this device</Text>
+        <Text style={[styles.railFoot, { color: c.muted }]}>{synced ? 'Saved to your account' : 'Kept on this device'}</Text>
       ) : null}
     </View>
   );

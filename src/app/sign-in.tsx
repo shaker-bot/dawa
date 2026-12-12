@@ -9,7 +9,6 @@ import { radius, space, useColors } from '@/ui/theme';
 const POINTS: { icon: 'today-outline' | 'shield-checkmark-outline' | 'phone-portrait-outline'; text: string }[] = [
   { icon: 'today-outline', text: 'Every dose for everyone you look after, in one list' },
   { icon: 'shield-checkmark-outline', text: 'Side effects and interactions from FDA labels' },
-  { icon: 'phone-portrait-outline', text: 'Medicine lists are stored on this device' },
 ];
 
 export default function SignInScreen() {
@@ -18,6 +17,11 @@ export default function SignInScreen() {
   const busy = useAuth((s) => s.busy);
   const error = useAuth((s) => s.error);
   const signIn = useAuth((s) => s.signIn);
+  const synced = useAuth((s) => s.canDeleteAccount);
+  const points = [
+    ...POINTS,
+    { icon: 'phone-portrait-outline' as const, text: synced ? 'Medicine lists follow you to every device' : 'Medicine lists are stored on this device' },
+  ];
 
   return (
     <Screen>
@@ -39,7 +43,7 @@ export default function SignInScreen() {
         </View>
 
         <Card style={{ gap: space.md }}>
-          {POINTS.map((p) => (
+          {points.map((p) => (
             <View key={p.icon} style={{ flexDirection: 'row', gap: space.md, alignItems: 'center' }}>
               <Ionicons name={p.icon} size={22} color={c.primary} />
               <T variant="body" style={{ flex: 1 }}>

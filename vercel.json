@@ -5,6 +5,6 @@
   "cleanUrls": true,
   "framework": null,
   "rewrites": [
-    { "source": "/:path*", "destination": "/" }
+    { "source": "/((?!api/).*)", "destination": "/" }
   ]
 }

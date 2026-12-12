@@ -8,7 +8,7 @@ A medication tracker for people who look after someone else's medicines: a paren
 - **Interactions.** Each person's medicines are checked against each other and against their allergies. A finding shows what the label says, quoted, with a link to the label on DailyMed.
 - **Refills and reminders.** Track pills on hand and get a refill warning. Reminders are sent as phone notifications.
 - **Dark mode.** Follows the device or browser setting by default. You can choose Light or Dark in Settings.
-- **Accounts.** Sign up and sign in with [WorkOS AuthKit](https://workos.com/docs/authkit). Each account sees only its own people and medicines. Accounts are optional: with no WorkOS client ID set, the app runs with no sign-in.
+- **Accounts.** Sign up and sign in with [WorkOS AuthKit](https://workos.com/docs/authkit). Each account sees only its own people and medicines, and they follow the account to every device it signs in on. Accounts can be deleted from Settings. Accounts are optional: with no WorkOS client ID set, the app runs with no sign-in.
 
 It runs on iOS, Android and the web from one codebase ([Expo](https://expo.dev) and React Native, routes with Expo Router).
 
@@ -31,7 +31,7 @@ To turn on accounts, copy `.env.example` to `.env.local` and fill it in, followi
 ### Checks
 
 ```bash
-npm test            # unit tests: label parsing, interaction matching, schedules, the store, sign-in
+npm test            # unit tests: label parsing, interaction matching, schedules, the store, sign-in, syncing, the API
 npm run typecheck
 npm run lint
 npm run fixtures    # re-downloads the 10 drug profiles the tests use, and prints what the checker finds
@@ -65,11 +65,11 @@ Run `npx eas-cli@latest build:configure` once first to create `eas.json`. The fi
 
 For the web, `npm run export:web` writes a static single-page app to `dist/`. Any static host works, as long as unknown paths are served `index.html`.
 
-To host it on Vercel, import this repo as a project in the Vercel dashboard. [`vercel.json`](vercel.json) sets the build command, the output folder and the rewrite that sends every path to the app, so the default settings work. Set the project's Node.js version to 22.x or newer. You can also deploy from your computer with the Vercel CLI: `vercel` for a preview and `vercel --prod` for production. To turn on accounts, add the WorkOS variables in the project's Environment Variables settings, then redeploy: they are built into the site, so a change needs a new build. Without them, the site runs with no sign-in.
+To host it on Vercel, import this repo as a project in the Vercel dashboard. [`vercel.json`](vercel.json) sets the build command, the output folder and the rewrite that sends every path except `/api/` to the app, so the default settings work. The functions in [`api/`](api/) deploy with it; see [Saving data to the account](#saving-data-to-the-account). Set the project's Node.js version to 22.x or newer. You can also deploy from your computer with the Vercel CLI: `vercel` for a preview and `vercel --prod` for production. To turn on accounts, add the WorkOS variables in the project's Environment Variables settings, then redeploy: they are built into the site, so a change needs a new build. Without them, the site runs with no sign-in.
 
 ## Accounts (WorkOS AuthKit)
 
-Sign-up, sign-in and password resets happen on WorkOS's hosted AuthKit page, so Dawa never sees a password. The app is a public client: it signs in with the authorization code flow and PKCE, using only the client ID. It never holds a WorkOS API key and has no server of its own.
+Sign-up, sign-in and password resets happen on WorkOS's hosted AuthKit page, so Dawa never sees a password. The app is a public client: it signs in with the authorization code flow and PKCE, using only the client ID. It never holds a WorkOS API key. Dawa's own API (below) checks the same access tokens to save each account's data.
 
 - **Web:** [`@workos-inc/authkit-js`](https://github.com/workos/authkit-js).
 - **iOS and Android:** the sign-in page opens in the system's secure browser sheet (`expo-web-browser`) and returns to `dawa://callback`. The refresh token is kept in the Keychain or Keystore (`expo-secure-store`). The access token is only kept in memory.
@@ -105,10 +105,37 @@ The `EXPO_PUBLIC_` values are built into the app, so anyone can read them. Never
 ### How accounts and data fit together
 
 - Each account's people and medicines are saved on the device under that account. Signing out hides them and cancels reminders. Signing back in on the same device brings them back.
-- People and medicines are not sent to WorkOS or any other server, so they don't follow the account to another device yet.
+- With Dawa's API set up, each account's data is also saved on the server and follows it to other devices. Without it, data stays on the device. People and medicines are never sent to WorkOS.
 - Data saved before accounts were turned on moves to the first account that signs in on that device.
 - With no connection, the app stays signed in and keeps working. If WorkOS rejects the session, for example because it was revoked, the app signs out.
 - After signing out on a phone, the next sign-in asks for the password again instead of reusing the browser's WorkOS session.
+
+## Saving data to the account
+
+Each account's people, medicines, dose history and settings are saved in Postgres by two small Vercel functions, so they follow the account to every device. The app keeps a copy on the device too, so it works offline.
+
+- `GET` and `PUT /api/care`: the signed-in account's data, as one JSON document. A request needs the account's AuthKit access token, which the functions check against the WorkOS environment's public keys (JWKS). The token's user ID decides whose data it is.
+- `DELETE /api/account`: deletes the WorkOS user, with the WorkOS API key, then the account's data. Settings has a **Delete account** button for it, which Apple and Google require.
+
+When an account opens, the app asks the server for its copy and keeps whichever of that and the device copy was saved last. Each change is uploaded a moment after it is made. A change made offline is uploaded once the device is back online and the account is next opened, or the next time anything changes. If two devices change data while one of them is offline, the copy saved last wins as a whole.
+
+Code: [`api/`](api/) (the functions; [`api/_lib/`](api/_lib/) is not deployed as endpoints), [`src/lib/sync.ts`](src/lib/sync.ts) and [`src/store/care.ts`](src/store/care.ts) (the app side).
+
+### Setting it up on Vercel
+
+1. In the Vercel project, open **Storage**, add **Neon** (Postgres) from the Marketplace, and connect it to the project. The free plan is plenty. This sets `DATABASE_URL`. The table is created on first use.
+2. In **Environment Variables**, add `WORKOS_API_KEY` with the secret key (`sk_...`) from the WorkOS dashboard's **API Keys** page, for the same environment as the client ID. Don't give it an `EXPO_PUBLIC_` prefix: it must stay on the server. The functions also read `EXPO_PUBLIC_WORKOS_CLIENT_ID` and `EXPO_PUBLIC_WORKOS_API_URL`, which are already set.
+3. Redeploy.
+
+The website uses the API on its own address, with no setting. The iOS and Android apps need the website's address, set as `EXPO_PUBLIC_API_URL` (in `.env.local`, and with `eas env:set` for builds, as in step 5 above). Without it, they keep data on the device only.
+
+### Running the API locally
+
+```bash
+npm run api:dev
+```
+
+This runs the same functions on `http://localhost:3001`, reading `.env.local`. It needs `DATABASE_URL` (any Postgres, such as a free Neon branch or a local one) and `EXPO_PUBLIC_WORKOS_CLIENT_ID`; `WORKOS_API_KEY` is needed only for deleting accounts. Point the app at it with `EXPO_PUBLIC_API_URL=http://localhost:3001`. With the WorkOS emulator below, use `WORKOS_API_KEY=sk_test_default`.
 
 ### Trying sign-in without a WorkOS account
 
@@ -149,7 +176,7 @@ Code: [`src/lib/drugs/`](src/lib/drugs/). Tests run against real labels saved in
 
 ## Data and privacy
 
-Everything is stored on the device (AsyncStorage on phones, local storage on the web), separately for each account. There is no Dawa server. When accounts are turned on, WorkOS stores each account's name, email address and sign-in details; people and medicines are never sent to it. The drug lookups send only medicine names and RxNorm IDs to the public APIs above. Settings has an "Erase all data" button, which erases the signed-in account's data on this device.
+Data is stored on the device (AsyncStorage on phones, local storage on the web), separately for each account. With accounts and Dawa's API set up, each account's data is also saved in the project's Postgres database, readable only with that account's sign-in. Deleting the account deletes it there too. WorkOS stores each account's name, email address and sign-in details; people and medicines are never sent to it. The drug lookups send only medicine names and RxNorm IDs to the public APIs above. Settings has an "Erase all data" button, which erases the signed-in account's data, on the server too when it is saved there.
 
 ## Project layout
 
@@ -158,20 +185,20 @@ src/app/          screens (Expo Router: every file is a route)
 src/lib/drugs/    RxNorm, RxClass and openFDA clients, label parsing, the interaction checker
 src/lib/auth/     WorkOS AuthKit sign-in: PKCE on iOS and Android, authkit-js on the web
 src/lib/          data model, schedules, reminders
-src/store/        app state (zustand, saved to the device per account), sign-in state, the drug information cache
+src/store/        app state (zustand, saved to the device per account and synced to the API), sign-in state, the drug information cache
+api/              Vercel functions: per-account data in Postgres, account deletion
 src/ui/           shared components, theme (light and dark), forms
-scripts/          fetch-fixtures.ts, the WorkOS emulator's test users
+scripts/          fetch-fixtures.ts, the WorkOS emulator's test users, the local API server
 ```
 
 ## Not done yet
 
-- **Sharing between caregivers.** Several people looking after one person, seeing the same doses. Accounts now come from WorkOS. Sharing still needs a server and a shared database, with access per household, that accepts WorkOS access tokens.
-- **Deleting an account.** People can sign out and erase their data, but deleting the WorkOS account itself needs a server that holds the WorkOS API key. Apple and Google require apps that let people sign up to also let them delete their account, so this is needed before publishing to the stores.
+- **Sharing between caregivers.** Several people looking after one person, seeing the same doses. Each account's data is now on the server, as one document per account. Sharing needs data kept per household, with access for each member.
 - **Reminders on the web.** Reminders work on iOS and Android only.
 - **Scanning a pill bottle** to add a medicine.
 - **A licensed interaction database** (such as First Databank or Medi-Span) for clinical severity ratings, if the app is published widely.
 - **App icon and splash artwork.** The current images are Expo's defaults.
-- **Native testing.** The web app and the unit tests have been run, and sign-in has been tested on the web against the WorkOS emulator. The iOS and Android builds, sign-in included, have not been tried on a device yet, and sign-in has not been tried against a real WorkOS environment.
+- **Native testing.** The web app and the unit tests have been run. Sign-in works on the website against a real WorkOS environment, and syncing and account deletion have been tested on the web against the WorkOS emulator and a local Postgres. The iOS and Android builds, sign-in and syncing included, have not been tried on a device yet.
 
 ## Disclaimer
 

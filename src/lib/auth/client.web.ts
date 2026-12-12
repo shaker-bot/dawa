@@ -64,9 +64,15 @@ export function createAuthClient(config: AuthConfig): AuthClient {
       return new Promise<AuthUser | null>(() => undefined);
     },
 
-    async signOut() {
+    async signOut({ endSession = true } = {}) {
+      const kit = await client();
+      if (!endSession) {
+        // Clears the stored session and stays on this page.
+        await kit.signOut({ navigate: false }).catch(() => undefined);
+        return;
+      }
       // Clears the stored session, then goes to WorkOS to end it, which returns to this site.
-      (await client()).signOut({ returnTo: window.location.origin });
+      kit.signOut({ returnTo: window.location.origin });
     },
 
     async getAccessToken() {

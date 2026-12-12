@@ -30,7 +30,12 @@ export default function SettingsScreen() {
   const authStatus = useAuth((s) => s.status);
   const user = useAuth((s) => s.user);
   const signOut = useAuth((s) => s.signOut);
+  const canDeleteAccount = useAuth((s) => s.canDeleteAccount);
+  const deleteAccount = useAuth((s) => s.deleteAccount);
+  const [deleteError, setDeleteError] = useState<string>();
+  const [deleting, setDeleting] = useState(false);
   const signedIn = authStatus === 'signed-in' && user;
+  const synced = signedIn && canDeleteAccount;
 
   const toggleReminders = async (on: boolean) => {
     if (!on) {
@@ -67,7 +72,9 @@ export default function SettingsScreen() {
                 if (
                   await confirm(
                     'Sign out?',
-                    'Your people and medicines stay on this device, and come back when you sign in again.',
+                    synced
+                      ? 'Your people and medicines stay saved to your account, and come back when you sign in again.'
+                      : 'Your people and medicines stay on this device, and come back when you sign in again.',
                     'Sign out',
                   )
                 ) {
@@ -75,6 +82,42 @@ export default function SettingsScreen() {
                 }
               }}
             />
+            {canDeleteAccount ? (
+              <Button
+                title="Delete account"
+                kind="danger"
+                icon="person-remove-outline"
+                loading={deleting}
+                onPress={async () => {
+                  if (
+                    !(await confirm(
+                      'Delete your account?',
+                      'Your Dawa account, and the people, medicines and dose history saved to it, will be deleted from every device. This cannot be undone.',
+                      'Delete account',
+                      true,
+                    ))
+                  ) {
+                    return;
+                  }
+                  setDeleting(true);
+                  setDeleteError(undefined);
+                  try {
+                    await deleteAccount();
+                  } catch (error) {
+                    setDeleteError(
+                      `The account was not deleted. ${error instanceof Error ? error.message : ''} Please try again.`.trim(),
+                    );
+                  } finally {
+                    setDeleting(false);
+                  }
+                }}
+              />
+            ) : null}
+            {deleteError ? (
+              <Notice tone="warning" icon="alert-circle-outline">
+                {deleteError}
+              </Notice>
+            ) : null}
           </Card>
         </>
       ) : null}
@@ -159,7 +202,9 @@ export default function SettingsScreen() {
       <SectionTitle>Data</SectionTitle>
       <Card>
         <T variant="body">
-          {signedIn
+          {synced
+            ? 'People, medicines and dose history are saved to your account, so they appear on every device you sign in on, and kept on this device so Dawa works offline. Signing in sends your email to WorkOS, which runs Dawa accounts. Medicine names are looked up in the public drug databases above.'
+            : signedIn
             ? 'People, medicines and dose history are stored only on this device, kept apart for each account. Signing in sends your email to WorkOS, which runs Dawa accounts. Medicine names are looked up in the public drug databases above.'
             : 'Everything is stored only on this device. Nothing is sent anywhere except medicine names, which are looked up in the public drug databases above.'}
         </T>
@@ -171,8 +216,12 @@ export default function SettingsScreen() {
           kind="danger"
           icon="trash-outline"
           onPress={async () => {
-            const scope = signedIn ? ' for this account' : '';
-            if (await confirm('Erase all data?', `People, medicines and dose history${scope} will be deleted from this device.`, 'Erase', true)) {
+            const where = synced
+              ? ' for this account will be deleted from this device and from your account'
+              : signedIn
+                ? ' for this account will be deleted from this device'
+                : ' will be deleted from this device';
+            if (await confirm('Erase all data?', `People, medicines and dose history${where}.`, 'Erase', true)) {
               eraseAll();
               clearDrugCache();
               router.replace('/');

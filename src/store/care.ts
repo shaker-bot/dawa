@@ -12,6 +12,7 @@ import {
   type Settings,
 } from '@/lib/model';
 import { parseDoseUnits } from '@/lib/schedule';
+import type { CareApi, RemoteCare } from '@/lib/sync';
 
 export type NewPerson = Pick<Person, 'name' | 'allergies' | 'notes'>;
 export type NewMedication = Omit<Medication, 'id' | 'createdAt' | 'updatedAt' | 'active' | 'doseUnits'>;
@@ -59,29 +60,121 @@ function emptyCare(): Pick<CareState, 'people' | 'meds' | 'logs' | 'settings'> {
 
 /** Whose data is open: an account ID, '' for the unscoped copy, or null for nobody. */
 let activeScope: string | null = null;
+/** The server copy of the open account's data, when this build has an API. */
+let activeApi: CareApi | null = null;
 
 const keyFor = (name: string, scope: string) => (scope ? `${name}:${scope}` : name);
+/** When the device copy last changed, to tell which of it and the server copy is newer. */
+const savedAtKeyFor = (name: string, scope: string) => `${keyFor(name, scope)}:savedAt`;
 
-/** AsyncStorage, under a key per account, and inert while nobody is signed in. */
+/** Waits this long after a change before uploading, so a burst of edits is sent once. */
+const UPLOAD_DELAY_MS = 1500;
+
+async function readLocal(name: string, scope: string): Promise<string | null> {
+  const own = await AsyncStorage.getItem(keyFor(name, scope));
+  if (own !== null || !scope) return own;
+  // Data saved before accounts existed goes to the first account that signs in on this device.
+  const unscoped = await AsyncStorage.getItem(name);
+  if (unscoped !== null) {
+    await AsyncStorage.setItem(keyFor(name, scope), unscoped);
+    await AsyncStorage.removeItem(name);
+  }
+  return unscoped;
+}
+
+let uploads: Promise<void> = Promise.resolve();
+/** The latest device write, which an upload waits for so it sends what was just saved. */
+let lastWrite: Promise<unknown> = Promise.resolve();
+let pendingUpload: { timer: ReturnType<typeof setTimeout>; run: () => Promise<void> } | null = null;
+
+/** Sends the device copy to the server. Uploads run one at a time, in order. */
+function upload(name: string, scope: string, api: CareApi): Promise<void> {
+  uploads = uploads.then(async () => {
+    await lastWrite.catch(() => undefined);
+    const [value, savedAt] = await Promise.all([
+      AsyncStorage.getItem(keyFor(name, scope)),
+      AsyncStorage.getItem(savedAtKeyFor(name, scope)),
+    ]);
+    if (value === null || savedAt === null) return;
+    try {
+      await api.put({ data: JSON.parse(value), savedAt });
+    } catch {
+      // Offline or the server is down. The device copy stays newer, so it is sent after the next
+      // change or the next time this account is opened.
+    }
+  });
+  return uploads;
+}
+
+function scheduleUpload(name: string, scope: string, api: CareApi) {
+  if (pendingUpload) clearTimeout(pendingUpload.timer);
+  const run = () => {
+    pendingUpload = null;
+    return upload(name, scope, api);
+  };
+  pendingUpload = { timer: setTimeout(run, UPLOAD_DELAY_MS), run };
+}
+
+/** Sends any change that is still waiting to be uploaded, e.g. before signing out. */
+export async function flushCare(): Promise<void> {
+  if (pendingUpload) {
+    clearTimeout(pendingUpload.timer);
+    await pendingUpload.run();
+  } else {
+    await uploads;
+  }
+}
+
+/**
+ * AsyncStorage under a key per account, inert while nobody is signed in. With an API, the newer of
+ * the device copy and the server copy wins when an account is opened, and every change is uploaded
+ * soon after it is made. The device copy keeps the app working offline.
+ */
 const scopedStorage: StateStorage = {
   async getItem(name) {
     const scope = activeScope;
+    const api = activeApi;
     if (scope === null) return null;
-    const own = await AsyncStorage.getItem(keyFor(name, scope));
-    if (own !== null || !scope) return own;
-    // Data saved before accounts existed goes to the first account that signs in on this device.
-    const unscoped = await AsyncStorage.getItem(name);
-    if (unscoped !== null) {
-      await AsyncStorage.setItem(keyFor(name, scope), unscoped);
-      await AsyncStorage.removeItem(name);
+    const local = await readLocal(name, scope);
+    if (!api || !scope) return local;
+
+    let remote: RemoteCare | null;
+    try {
+      remote = await api.get();
+    } catch {
+      return local;
     }
-    return unscoped;
+    // Another account was opened while this one loaded.
+    if (activeScope !== scope) return null;
+
+    const localSavedAt = await AsyncStorage.getItem(savedAtKeyFor(name, scope));
+    if (remote && (local === null || localSavedAt === null || remote.savedAt > localSavedAt)) {
+      const value = JSON.stringify(remote.data);
+      await AsyncStorage.multiSet([
+        [keyFor(name, scope), value],
+        [savedAtKeyFor(name, scope), remote.savedAt],
+      ]);
+      return value;
+    }
+    if (local !== null && (!remote || (localSavedAt ?? '') > remote.savedAt)) {
+      if (localSavedAt === null) await AsyncStorage.setItem(savedAtKeyFor(name, scope), new Date().toISOString());
+      void upload(name, scope, api);
+    }
+    return local;
   },
   async setItem(name, value) {
-    if (activeScope !== null) await AsyncStorage.setItem(keyFor(name, activeScope), value);
+    const scope = activeScope;
+    if (scope === null) return;
+    const write = AsyncStorage.multiSet([
+      [keyFor(name, scope), value],
+      [savedAtKeyFor(name, scope), new Date().toISOString()],
+    ]);
+    lastWrite = write;
+    if (activeApi && scope) scheduleUpload(name, scope, activeApi);
+    await write;
   },
   async removeItem(name) {
-    if (activeScope !== null) await AsyncStorage.removeItem(keyFor(name, activeScope));
+    if (activeScope !== null) await AsyncStorage.multiRemove([keyFor(name, activeScope), savedAtKeyFor(name, activeScope)]);
   },
 };
 
@@ -234,16 +327,28 @@ export const useCare = create<CareState>()(
  * Opens one account's data: people, medicines, dose history and settings. Each account has its
  * own saved copy on the device, so two people signing in on one phone never see each other's
  * lists. Pass '' when accounts are off (no WorkOS client ID): that uses the original unscoped copy.
+ * With an API, the account's data is also kept on the server and follows it to other devices.
  */
-export async function openCareFor(scope: string): Promise<void> {
+export async function openCareFor(scope: string, api: CareApi | null = null): Promise<void> {
   closeCare();
   activeScope = scope;
+  activeApi = scope ? api : null;
   await useCare.persist.rehydrate();
 }
 
 /** Clears the open account's data from memory. Its saved copy stays on the device. */
 export function closeCare(): void {
   activeScope = null;
+  activeApi = null;
+  if (pendingUpload) {
+    clearTimeout(pendingUpload.timer);
+    pendingUpload = null;
+  }
   // Nothing is written while no account is open, so this doesn't touch any saved copy.
   useCare.setState(emptyCare());
+}
+
+/** Removes an account's saved copy from this device, e.g. after the account is deleted. */
+export async function forgetCareOnDevice(scope: string): Promise<void> {
+  await AsyncStorage.multiRemove([keyFor(CARE_KEY, scope), savedAtKeyFor(CARE_KEY, scope)]);
 }

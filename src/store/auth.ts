@@ -5,7 +5,8 @@ import { type AuthConfig, authConfig } from '@/lib/auth/config';
 import type { AuthClient } from '@/lib/auth/types';
 import { AuthError, type AuthUser, type ScreenHint } from '@/lib/auth/workos';
 import { clearReminders } from '@/lib/reminders';
-import { closeCare, openCareFor, useCare } from '@/store/care';
+import { apiBase as defaultApiBase, type CareApi, createCareApi } from '@/lib/sync';
+import { closeCare, flushCare, forgetCareOnDevice, openCareFor, useCare } from '@/store/care';
 
 /**
  * - loading: restoring a saved session
@@ -25,7 +26,11 @@ interface AuthState {
   start(): Promise<void>;
   signIn(screen: ScreenHint): Promise<void>;
   signOut(): Promise<void>;
-  /** For a backend call later. Throws when signed out. */
+  /** Whether this build can delete accounts: it needs Dawa's API. */
+  canDeleteAccount: boolean;
+  /** Deletes the WorkOS account and its saved data, here and on the server, then signs out. */
+  deleteAccount(): Promise<void>;
+  /** For calling Dawa's API. Throws when signed out. */
   getAccessToken(): Promise<string>;
 }
 
@@ -34,12 +39,17 @@ function messageFor(error: unknown): string {
   return 'Sign-in failed. Please try again.';
 }
 
-export function createAuthStore(config: AuthConfig | null, client: AuthClient | null) {
+/**
+ * apiBase: where Dawa's API is ('' for this website), or null to keep data on the device only.
+ */
+export function createAuthStore(config: AuthConfig | null, client: AuthClient | null, apiBase: string | null = null) {
   let started: Promise<void> | undefined;
 
   return create<AuthState>()((set, get) => {
+    const api: CareApi | null = client && apiBase !== null ? createCareApi(apiBase, () => client.getAccessToken()) : null;
+
     async function open(user: AuthUser) {
-      await openCareFor(user.id);
+      await openCareFor(user.id, api);
       const { settings, updateSettings } = useCare.getState();
       // "Given by" on dose records starts as the account's first name.
       if (!settings.caregiverName && user.firstName) updateSettings({ caregiverName: user.firstName });
@@ -94,8 +104,22 @@ export function createAuthStore(config: AuthConfig | null, client: AuthClient | 
 
       async signOut() {
         if (!client) return;
+        // Uploads the last change first, so it is there on the next device.
+        await flushCare();
         await close();
         await client.signOut();
+      },
+
+      canDeleteAccount: api !== null,
+
+      async deleteAccount() {
+        const user = get().user;
+        if (!client || !api || !user) throw new AuthError('Not signed in.', { code: 'no_session' });
+        await api.deleteAccount();
+        await close();
+        await forgetCareOnDevice(user.id);
+        // The session went with the account, so there is nothing to end at WorkOS.
+        await client.signOut({ endSession: false });
       },
 
       async getAccessToken() {
@@ -106,4 +130,7 @@ export function createAuthStore(config: AuthConfig | null, client: AuthClient | 
   });
 }
 
-export const useAuth = createAuthStore(authConfig, authConfig ? createAuthClient(authConfig) : null);
+export const useAuth = createAuthStore(authConfig, authConfig ? createAuthClient(authConfig) : null, defaultApiBase);
+
+/** Whether the open account's data is saved to the server, not only to this device. */
+export const useDataSynced = () => useAuth((s) => s.status === 'signed-in' && s.canDeleteAccount);
