@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAuth } from '@/store/auth';
 import { Button, Card, Notice, Screen, T } from '@/ui/components';
-import { space, useColors } from '@/ui/theme';
+import { radius, space, useColors } from '@/ui/theme';
 
 const POINTS: { icon: 'today-outline' | 'shield-checkmark-outline' | 'phone-portrait-outline'; text: string }[] = [
   { icon: 'today-outline', text: 'Every dose for everyone you look after, in one list' },
@@ -27,7 +27,7 @@ export default function SignInScreen() {
             style={{
               width: 56,
               height: 56,
-              borderRadius: 16,
+              borderRadius: radius.md,
               backgroundColor: c.primarySoft,
               alignItems: 'center',
               justifyContent: 'center',

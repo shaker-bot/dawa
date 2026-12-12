@@ -9,7 +9,7 @@ import { remindersSupported, requestReminderPermission } from '@/lib/reminders';
 import { useAuth } from '@/store/auth';
 import { useCare } from '@/store/care';
 import { useDrugCache } from '@/store/drugs';
-import { Button, Card, Chip, confirm, Field, Notice, Screen, SectionTitle, T } from '@/ui/components';
+import { Button, Card, Chip, confirm, Field, Monogram, Notice, Screen, SectionTitle, T } from '@/ui/components';
 import { Disclaimer, openLink } from '@/ui/drug-info';
 import { space, useColors } from '@/ui/theme';
 
@@ -43,25 +43,13 @@ export default function SettingsScreen() {
   };
 
   return (
-    <Screen>
+    <Screen title="Settings" eyebrow="This device">
       {signedIn ? (
         <>
           <SectionTitle>Account</SectionTitle>
           <Card>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
-              <View
-                style={{
-                  width: 44,
-                  height: 44,
-                  borderRadius: 22,
-                  backgroundColor: c.primarySoft,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}>
-                <T variant="heading" color={c.primary}>
-                  {displayName(user).charAt(0).toUpperCase()}
-                </T>
-              </View>
+              <Monogram name={displayName(user)} color={c.primary} size={44} />
               <View style={{ flex: 1, gap: 2 }}>
                 <T variant="body" style={{ fontWeight: '600' }}>
                   {displayName(user)}

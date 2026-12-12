@@ -84,7 +84,8 @@ export interface Settings {
   appearance?: AppearanceSetting;
 }
 
-export const PERSON_COLORS = ['#0B6E69', '#7A4CC2', '#C2410C', '#1D64C4', '#B4237A', '#4D7C0F'];
+/** Earthy, distinguishable person colours that hold up on both the light and dark palettes. */
+export const PERSON_COLORS = ['#2E7D66', '#9A4E7A', '#C0602F', '#4A6FA0', '#A98222', '#5F7F33'];
 
 /** RFC 4122 version 4 UUID. Not for security: ids only need to be unique on this device. */
 export function newId(): string {

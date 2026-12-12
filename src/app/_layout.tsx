@@ -8,7 +8,8 @@ import { configureReminderHandling, remindersSupported, syncReminders } from '@/
 import { useAuth } from '@/store/auth';
 import { useCare } from '@/store/care';
 import { useDrugCache } from '@/store/drugs';
-import { useColors, useScheme } from '@/ui/theme';
+import { useAppFonts } from '@/ui/fonts';
+import { family, useColors, useScheme } from '@/ui/theme';
 
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
 configureReminderHandling();
@@ -62,12 +63,14 @@ function useApplyAppearance(scheme: 'light' | 'dark', background: string) {
 export default function RootLayout() {
   const scheme = useScheme();
   const c = useColors();
-  const ready = useReady();
+  const dataReady = useReady();
+  const fontsReady = useAppFonts();
+  const ready = dataReady && fontsReady;
   const status = useAuth((s) => s.status);
   // While the saved session loads, keep the requested screen (hidden under the cover below) so a
   // reload or deep link stays where it was. Only a confirmed sign-out switches to sign-in.
   const showApp = status !== 'signed-out';
-  useReminderSync(ready && showApp);
+  useReminderSync(dataReady && showApp);
   useApplyAppearance(scheme, c.background);
 
   useEffect(() => {
@@ -86,8 +89,10 @@ export default function RootLayout() {
       <Stack
         screenOptions={{
           headerTintColor: c.primary,
-          headerTitleStyle: { color: c.text },
-          headerStyle: { backgroundColor: c.card },
+          headerTitleStyle: { color: c.text, fontFamily: family.display, fontSize: 20 },
+          headerBackTitleStyle: { fontFamily: family.sansMedium },
+          headerStyle: { backgroundColor: c.background },
+          headerShadowVisible: false,
           contentStyle: { backgroundColor: c.background },
           headerBackTitle: 'Back',
         }}>
@@ -106,7 +111,7 @@ export default function RootLayout() {
         </Stack.Protected>
         <Stack.Screen name="callback" options={{ headerShown: false }} />
       </Stack>
-      {/* Covers the first frame on the web, where there is no splash screen, until saved data has loaded. */}
+      {/* Covers the first frame on the web, where there is no splash screen, until saved data and fonts have loaded. */}
       {!ready ? <View style={[StyleSheet.absoluteFill, { backgroundColor: c.background }]} /> : null}
     </ThemeProvider>
   );

@@ -3,46 +3,57 @@ import { useColorScheme } from 'react-native';
 import type { Strength } from '@/lib/drugs/interactions';
 import { useCare } from '@/store/care';
 
+/**
+ * Dawa's palette: warm paper and ink with a pine accent, chosen to read like a well-kept pharmacy
+ * ledger rather than a generic app template. Status colours are earthy (marigold, brick, moss) so
+ * warnings stand out without shouting.
+ */
 const light = {
-  background: '#F5F6F8',
-  card: '#FFFFFF',
-  text: '#151A22',
-  muted: '#5A6372',
-  border: '#E2E5EA',
-  primary: '#0B6E69',
-  primaryPressed: '#095955',
-  onPrimary: '#FFFFFF',
-  primarySoft: '#E3F2F0',
-  danger: '#B42318',
-  dangerSoft: '#FDECEA',
-  warning: '#A15C07',
-  warningSoft: '#FEF3E2',
-  ok: '#1E7B4F',
-  okSoft: '#E8F5EE',
-  info: '#3F4A5A',
-  infoSoft: '#EEF1F5',
-  highlight: '#FFE58F',
+  background: '#F2EFE7',
+  card: '#FBFAF6',
+  sunken: '#E9E5DA',
+  text: '#1A1D1A',
+  muted: '#62665E',
+  border: '#DCD7CA',
+  borderStrong: '#C6C0B0',
+  primary: '#1E5B4B',
+  primaryPressed: '#174A3D',
+  onPrimary: '#F7F5EE',
+  primarySoft: '#DCE7DF',
+  accent: '#C98A1B',
+  danger: '#A63D2A',
+  dangerSoft: '#F4E0D7',
+  warning: '#8D5B08',
+  warningSoft: '#F3E5C6',
+  ok: '#2F6B45',
+  okSoft: '#DEEADB',
+  info: '#4A5350',
+  infoSoft: '#E6E2D8',
+  highlight: '#F0D57F',
 };
 
 const dark: typeof light = {
-  background: '#0E1116',
-  card: '#171B22',
-  text: '#E9ECF1',
-  muted: '#9AA3B2',
-  border: '#2A303A',
-  primary: '#3FB5AC',
-  primaryPressed: '#35A097',
-  onPrimary: '#06201E',
-  primarySoft: '#123432',
-  danger: '#F97066',
-  dangerSoft: '#3A1714',
-  warning: '#F5B544',
-  warningSoft: '#362710',
-  ok: '#5BC48A',
-  okSoft: '#12291D',
-  info: '#B7C0CD',
-  infoSoft: '#1E242D',
-  highlight: '#6B5800',
+  background: '#121411',
+  card: '#1A1D19',
+  sunken: '#0D0F0C',
+  text: '#ECE8DD',
+  muted: '#A19E93',
+  border: '#2C302A',
+  borderStrong: '#3C4139',
+  primary: '#8CC7AE',
+  primaryPressed: '#79B49B',
+  onPrimary: '#0F241C',
+  primarySoft: '#1C3128',
+  accent: '#E2A73F',
+  danger: '#EE8A73',
+  dangerSoft: '#3A1E17',
+  warning: '#E7B357',
+  warningSoft: '#33270F',
+  ok: '#8CC79A',
+  okSoft: '#17281B',
+  info: '#BEBAAE',
+  infoSoft: '#23261F',
+  highlight: '#5C4A12',
 };
 
 export type Palette = typeof light;
@@ -59,11 +70,51 @@ export function useColors(): Palette {
   return useScheme() === 'dark' ? dark : light;
 }
 
-export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 } as const;
-export const radius = { sm: 8, md: 12, lg: 16, pill: 999 } as const;
-export const font = { small: 13, body: 16, large: 18, title: 24, hero: 30 } as const;
+/**
+ * Font families, loaded in the root layout. Each weight is its own family because Android ignores
+ * fontWeight on custom fonts. Newsreader (a text serif) sets titles; Instrument Sans is the reading
+ * face; JetBrains Mono gives times and counts even, tabular figures.
+ */
+export const family = {
+  display: 'Newsreader_500Medium',
+  displayItalic: 'Newsreader_500Medium_Italic',
+  sans: 'InstrumentSans_400Regular',
+  sansMedium: 'InstrumentSans_500Medium',
+  sansSemiBold: 'InstrumentSans_600SemiBold',
+  sansBold: 'InstrumentSans_700Bold',
+  mono: 'JetBrainsMono_500Medium',
+} as const;
+
+/** The sans family for a fontWeight, so `fontWeight: '600'` keeps working with custom fonts. */
+export function sansFor(weight: string | number | undefined): string {
+  const w = Number(weight === 'bold' ? 700 : weight === 'normal' || weight === undefined ? 400 : weight);
+  if (w >= 700) return family.sansBold;
+  if (w >= 600) return family.sansSemiBold;
+  if (w >= 500) return family.sansMedium;
+  return family.sans;
+}
+
+export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32, xxxl: 48 } as const;
+/** Deliberately small radii: sheets and controls, not pillowy cards. */
+export const radius = { xs: 4, sm: 6, md: 10, lg: 14, pill: 999 } as const;
+export const font = { small: 13.5, body: 16, large: 17, title: 30, hero: 38 } as const;
 /** Content width on tablets and desktop browsers. */
 export const maxContentWidth = 720;
+/** Window width from which the web app shows a side rail instead of bottom tabs. */
+export const wideBreakpoint = 900;
+
+/** Motion tokens. Short, eased-out movements; nothing loops or bounces for show. */
+export const motion = {
+  fast: 160,
+  base: 260,
+  slow: 420,
+  /** Delay between items revealed in sequence. */
+  stagger: 40,
+  /** cubic-bezier(0.22, 1, 0.36, 1), an "out-quint". */
+  ease: [0.22, 1, 0.36, 1] as const,
+  spring: { damping: 20, stiffness: 320, mass: 0.6 },
+  slide: { damping: 24, stiffness: 260, mass: 0.8 },
+} as const;
 
 export interface StrengthStyle {
   label: string;
