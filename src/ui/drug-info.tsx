@@ -56,7 +56,16 @@ export function HighlightedExcerpt({ excerpt }: { excerpt: Excerpt }) {
   );
 }
 
-export function FindingCard({ finding, startOpen = false }: { finding: Finding; startOpen?: boolean }) {
+export function FindingCard({
+  finding,
+  startOpen = false,
+  onExplain,
+}: {
+  finding: Finding;
+  startOpen?: boolean;
+  /** Opens the explanation pane for this finding. */
+  onExplain?: () => void;
+}) {
   const c = useColors();
   const s = strengthStyle(finding.strength, c);
   const [open, setOpen] = useState(startOpen);
@@ -76,18 +85,26 @@ export function FindingCard({ finding, startOpen = false }: { finding: Finding; 
       </View>
       <T variant="heading">{finding.title}</T>
       <T variant="body">{finding.summary}</T>
-      {excerptCount > 0 ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityState={{ expanded: open }}
-          onPress={() => setOpen((v) => !v)}
-          style={styles.toggle}>
-          <Chevron open={open} color={c.primary} size={16} />
-          <Text style={{ color: c.primary, fontFamily: family.sansSemiBold }}>
-            {open ? 'Hide what the labels say' : 'Show what the labels say'}
-          </Text>
-        </Pressable>
-      ) : null}
+      <View style={styles.actions}>
+        {onExplain ? (
+          <Pressable accessibilityRole="button" onPress={onExplain} style={styles.toggle}>
+            <Ionicons name="book-outline" size={16} color={c.primary} />
+            <Text style={{ color: c.primary, fontFamily: family.sansSemiBold }}>Explain this</Text>
+          </Pressable>
+        ) : null}
+        {excerptCount > 0 ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ expanded: open }}
+            onPress={() => setOpen((v) => !v)}
+            style={styles.toggle}>
+            <Chevron open={open} color={c.primary} size={16} />
+            <Text style={{ color: c.primary, fontFamily: family.sansSemiBold }}>
+              {open ? 'Hide what the labels say' : 'Show what the labels say'}
+            </Text>
+          </Pressable>
+        ) : null}
+      </View>
       {open
         ? finding.evidence.map((e) => (
             <FadeIn key={`${e.labelMedId}-${e.mentionedMedId}`} style={{ gap: space.sm }}>
@@ -190,6 +207,7 @@ export function Disclaimer() {
 const styles = StyleSheet.create({
   quote: { borderLeftWidth: 2, paddingLeft: space.md, gap: 2 },
   findingHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', columnGap: space.lg },
   toggle: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36 },
   section: { borderBottomWidth: StyleSheet.hairlineWidth, paddingVertical: space.sm, gap: space.sm },
   sectionHeader: { flexDirection: 'row', alignItems: 'center', minHeight: 40, gap: space.sm, borderRadius: radius.sm },
