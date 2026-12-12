@@ -30,6 +30,8 @@ const light = {
   info: '#4A5350',
   infoSoft: '#E6E2D8',
   highlight: '#F0D57F',
+  /** Dims the page behind the explanation pane. */
+  scrim: 'rgba(26, 29, 26, 0.32)',
 };
 
 const dark: typeof light = {
@@ -54,6 +56,7 @@ const dark: typeof light = {
   info: '#BEBAAE',
   infoSoft: '#23261F',
   highlight: '#5C4A12',
+  scrim: 'rgba(0, 0, 0, 0.55)',
 };
 
 export type Palette = typeof light;

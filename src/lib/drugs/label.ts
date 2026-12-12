@@ -85,7 +85,7 @@ function removeRepeatedHeading(text: string): string {
   return text;
 }
 
-function sectionText(label: OpenFdaLabel, key: string): string | undefined {
+export function sectionText(label: OpenFdaLabel, key: string): string | undefined {
   const value = label[key];
   if (!Array.isArray(value)) return undefined;
   const joined = value.filter((v): v is string => typeof v === 'string').join(' ');
@@ -93,7 +93,7 @@ function sectionText(label: OpenFdaLabel, key: string): string | undefined {
   return cleaned.length > 0 ? cleaned : undefined;
 }
 
-function truncate(text: string, max: number): string {
+export function truncate(text: string, max: number): string {
   if (text.length <= max) return text;
   const cut = text.lastIndexOf(' ', max);
   return `${text.slice(0, cut > 0 ? cut : max)} …`;
