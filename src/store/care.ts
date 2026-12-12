@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
-import { createJSONStorage, persist } from 'zustand/middleware';
+import { createJSONStorage, persist, type StateStorage } from 'zustand/middleware';
 
 import {
   type DoseLog,
@@ -51,13 +51,44 @@ function supplyDelta(med: Medication, status: DoseStatus, sign: 1 | -1): Medicat
   return { ...med, supply: { ...med.supply, onHand } };
 }
 
+const CARE_KEY = 'dawa-care';
+
+function emptyCare(): Pick<CareState, 'people' | 'meds' | 'logs' | 'settings'> {
+  return { people: [], meds: [], logs: [], settings: { caregiverName: '', remindersEnabled: false, appearance: 'system' } };
+}
+
+/** Whose data is open: an account ID, '' for the unscoped copy, or null for nobody. */
+let activeScope: string | null = null;
+
+const keyFor = (name: string, scope: string) => (scope ? `${name}:${scope}` : name);
+
+/** AsyncStorage, under a key per account, and inert while nobody is signed in. */
+const scopedStorage: StateStorage = {
+  async getItem(name) {
+    const scope = activeScope;
+    if (scope === null) return null;
+    const own = await AsyncStorage.getItem(keyFor(name, scope));
+    if (own !== null || !scope) return own;
+    // Data saved before accounts existed goes to the first account that signs in on this device.
+    const unscoped = await AsyncStorage.getItem(name);
+    if (unscoped !== null) {
+      await AsyncStorage.setItem(keyFor(name, scope), unscoped);
+      await AsyncStorage.removeItem(name);
+    }
+    return unscoped;
+  },
+  async setItem(name, value) {
+    if (activeScope !== null) await AsyncStorage.setItem(keyFor(name, activeScope), value);
+  },
+  async removeItem(name) {
+    if (activeScope !== null) await AsyncStorage.removeItem(keyFor(name, activeScope));
+  },
+};
+
 export const useCare = create<CareState>()(
   persist(
     (set, get) => ({
-      people: [],
-      meds: [],
-      logs: [],
-      settings: { caregiverName: '', remindersEnabled: false, appearance: 'system' },
+      ...emptyCare(),
 
       addPerson(input) {
         const people = get().people;
@@ -185,14 +216,34 @@ export const useCare = create<CareState>()(
       },
 
       eraseAll() {
-        set({ people: [], meds: [], logs: [], settings: { caregiverName: '', remindersEnabled: false, appearance: 'system' } });
+        set(emptyCare());
       },
     }),
     {
-      name: 'dawa-care',
+      name: CARE_KEY,
       version: 1,
-      storage: createJSONStorage(() => AsyncStorage),
+      storage: createJSONStorage(() => scopedStorage),
       partialize: ({ people, meds, logs, settings }) => ({ people, meds, logs, settings }),
+      // Nothing loads until openCareFor() says whose data to load.
+      skipHydration: true,
     },
   ),
 );
+
+/**
+ * Opens one account's data: people, medicines, dose history and settings. Each account has its
+ * own saved copy on the device, so two people signing in on one phone never see each other's
+ * lists. Pass '' when accounts are off (no WorkOS client ID): that uses the original unscoped copy.
+ */
+export async function openCareFor(scope: string): Promise<void> {
+  closeCare();
+  activeScope = scope;
+  await useCare.persist.rehydrate();
+}
+
+/** Clears the open account's data from memory. Its saved copy stays on the device. */
+export function closeCare(): void {
+  activeScope = null;
+  // Nothing is written while no account is open, so this doesn't touch any saved copy.
+  useCare.setState(emptyCare());
+}

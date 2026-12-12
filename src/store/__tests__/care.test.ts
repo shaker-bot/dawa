@@ -1,4 +1,6 @@
-import { useCare } from '../care';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
+import { closeCare, openCareFor, useCare } from '../care';
 
 const base = {
   name: 'atorvastatin 20 MG Oral Tablet [Lipitor]',
@@ -59,5 +61,61 @@ describe('care store', () => {
     expect(state.people.map((p) => p.name)).toEqual(['Dad']);
     expect(state.meds).toHaveLength(1);
     expect(state.logs).toHaveLength(0);
+  });
+});
+
+describe('data per account', () => {
+  /** Lets the store's background save finish. */
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+  const names = () => useCare.getState().people.map((p) => p.name);
+
+  beforeEach(async () => {
+    closeCare();
+    await AsyncStorage.clear();
+  });
+
+  afterAll(() => closeCare());
+
+  it("keeps each account's people apart and brings them back on the next sign-in", async () => {
+    await openCareFor('user_a');
+    useCare.getState().addPerson({ name: 'Mom', allergies: [] });
+    await settle();
+
+    await openCareFor('user_b');
+    expect(names()).toEqual([]);
+    useCare.getState().addPerson({ name: 'Grandpa', allergies: [] });
+    await settle();
+
+    await openCareFor('user_a');
+    expect(names()).toEqual(['Mom']);
+    expect(await AsyncStorage.getAllKeys()).toEqual(expect.arrayContaining(['dawa-care:user_a', 'dawa-care:user_b']));
+  });
+
+  it('saves nothing while nobody is signed in', async () => {
+    await openCareFor('user_a');
+    useCare.getState().addPerson({ name: 'Mom', allergies: [] });
+    await settle();
+
+    closeCare();
+    expect(names()).toEqual([]);
+    useCare.getState().addPerson({ name: 'Stranger', allergies: [] });
+    await settle();
+
+    await openCareFor('user_a');
+    expect(names()).toEqual(['Mom']);
+  });
+
+  it('gives data saved before accounts existed to the first account that signs in', async () => {
+    await openCareFor('');
+    useCare.getState().addPerson({ name: 'Dad', allergies: [] });
+    await settle();
+    expect(await AsyncStorage.getItem('dawa-care')).not.toBeNull();
+
+    await openCareFor('user_a');
+    expect(names()).toEqual(['Dad']);
+    expect(await AsyncStorage.getItem('dawa-care')).toBeNull();
+
+    await openCareFor('user_b');
+    expect(names()).toEqual([]);
   });
 });

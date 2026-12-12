@@ -8,6 +8,7 @@ A medication tracker for people who look after someone else's medicines: a paren
 - **Interactions.** Each person's medicines are checked against each other and against their allergies. A finding shows what the label says, quoted, with a link to the label on DailyMed.
 - **Refills and reminders.** Track pills on hand and get a refill warning. Reminders are sent as phone notifications.
 - **Dark mode.** Follows the device or browser setting by default. You can choose Light or Dark in Settings.
+- **Accounts.** Sign up and sign in with [WorkOS AuthKit](https://workos.com/docs/authkit). Each account sees only its own people and medicines. Accounts are optional: with no WorkOS client ID set, the app runs with no sign-in.
 
 It runs on iOS, Android and the web from one codebase ([Expo](https://expo.dev) and React Native, routes with Expo Router).
 
@@ -25,16 +26,18 @@ npx expo start
 
 Then press `w` for the web, `i` for the iOS simulator, `a` for the Android emulator, or scan the QR code with the Expo Go app on a phone.
 
+To turn on accounts, copy `.env.example` to `.env.local` and fill it in, following [Accounts](#accounts-workos-authkit). To try sign-in without a WorkOS account, use the [local emulator](#trying-sign-in-without-a-workos-account).
+
 ### Checks
 
 ```bash
-npm test            # unit tests: label parsing, interaction matching, schedules, the store
+npm test            # unit tests: label parsing, interaction matching, schedules, the store, sign-in
 npm run typecheck
 npm run lint
 npm run fixtures    # re-downloads the 10 drug profiles the tests use, and prints what the checker finds
 ```
 
-`npm run fixtures` calls the live drug APIs. Behind a proxy, set `NODE_USE_ENV_PROXY=1`.
+`npm run fixtures` calls the live drug APIs. Behind a proxy, set `NODE_USE_ENV_PROXY=1`. The sign-in tests start a local WorkOS emulator and need no network.
 
 ### Dependency notes
 
@@ -62,7 +65,65 @@ Run `npx eas-cli@latest build:configure` once first to create `eas.json`. The fi
 
 For the web, `npm run export:web` writes a static single-page app to `dist/`. Any static host works, as long as unknown paths are served `index.html`.
 
-To host it on Vercel, import this repo as a project in the Vercel dashboard. [`vercel.json`](vercel.json) sets the build command, the output folder and the rewrite that sends every path to the app, so the default settings work. Set the project's Node.js version to 22.x or newer. You can also deploy from your computer with the Vercel CLI: `vercel` for a preview and `vercel --prod` for production. No environment variables are needed.
+To host it on Vercel, import this repo as a project in the Vercel dashboard. [`vercel.json`](vercel.json) sets the build command, the output folder and the rewrite that sends every path to the app, so the default settings work. Set the project's Node.js version to 22.x or newer. You can also deploy from your computer with the Vercel CLI: `vercel` for a preview and `vercel --prod` for production. To turn on accounts, add the WorkOS variables in the project's Environment Variables settings, then redeploy: they are built into the site, so a change needs a new build. Without them, the site runs with no sign-in.
+
+## Accounts (WorkOS AuthKit)
+
+Sign-up, sign-in and password resets happen on WorkOS's hosted AuthKit page, so Dawa never sees a password. The app is a public client: it signs in with the authorization code flow and PKCE, using only the client ID. It never holds a WorkOS API key and has no server of its own.
+
+- **Web:** [`@workos-inc/authkit-js`](https://github.com/workos/authkit-js).
+- **iOS and Android:** the sign-in page opens in the system's secure browser sheet (`expo-web-browser`) and returns to `dawa://callback`. The refresh token is kept in the Keychain or Keystore (`expo-secure-store`). The access token is only kept in memory.
+
+Code: [`src/lib/auth/`](src/lib/auth/).
+
+### Setting it up
+
+1. Create a [WorkOS](https://dashboard.workos.com) account and open the Staging environment. Copy the **Client ID** from **API Keys** into `.env.local`, then restart `npx expo start`:
+
+   ```dotenv
+   EXPO_PUBLIC_WORKOS_CLIENT_ID=client_...
+   ```
+
+2. In **Applications**, open the application and go to its **Redirects** tab:
+   - **Redirect URIs:** `dawa://callback` for iOS and Android, `http://localhost:8081` for the web dev server, and the website's address with no path, such as `https://your-app.vercel.app`.
+   - **Sign-out URIs:** the same web addresses. Make one of them the default.
+   - **Initiate login URI:** the website's sign-in page, such as `https://your-app.vercel.app/sign-in` (`http://localhost:8081/sign-in` while developing). WorkOS sends people there when a sign-in didn't start in the app, for example after a password reset.
+3. On the **Authentication** page, open **Configure CORS** and add the same web addresses. The phone apps don't need this.
+4. For the real website, use a WorkOS production environment with a custom authentication domain, such as `auth.example.com`, and set `EXPO_PUBLIC_WORKOS_API_URL=https://auth.example.com`. WorkOS then keeps the web session in a secure cookie on that domain.
+
+   Without a custom domain, the web session is kept in the browser's local storage. That happens automatically on `localhost`. A deployed preview that uses the Staging environment needs `EXPO_PUBLIC_WORKOS_DEV_MODE=true` to do the same. Any script running on the page can read local storage, so don't use this for the real site.
+5. For phone builds, add the same variables to EAS, because `.env.local` is not uploaded with a build:
+
+   ```bash
+   npx eas-cli@latest env:set --name EXPO_PUBLIC_WORKOS_CLIENT_ID --value client_... --environment production --visibility plaintext
+   ```
+
+   Repeat with `--environment development` and `--environment preview` for those builds. Sign-in on a phone needs a development or store build: Expo Go doesn't register the `dawa://` address the sign-in page returns to.
+
+The `EXPO_PUBLIC_` values are built into the app, so anyone can read them. Never put a WorkOS API key (`sk_...`) in one: the app stops with an error at startup if it finds one.
+
+### How accounts and data fit together
+
+- Each account's people and medicines are saved on the device under that account. Signing out hides them and cancels reminders. Signing back in on the same device brings them back.
+- People and medicines are not sent to WorkOS or any other server, so they don't follow the account to another device yet.
+- Data saved before accounts were turned on moves to the first account that signs in on that device.
+- With no connection, the app stays signed in and keeps working. If WorkOS rejects the session, for example because it was revoked, the app signs out.
+- After signing out on a phone, the next sign-in asks for the password again instead of reusing the browser's WorkOS session.
+
+### Trying sign-in without a WorkOS account
+
+```bash
+npm run auth:emulator
+```
+
+This starts the [WorkOS emulator](https://www.npmjs.com/package/@workos/emulate) on port 4100, with two test users from [`scripts/auth-emulator-seed.json`](scripts/auth-emulator-seed.json): sam@example.com and alex@example.com. Point the web app at it in `.env.local`, then run `npx expo start` and press `w`:
+
+```dotenv
+EXPO_PUBLIC_WORKOS_CLIENT_ID=client_local
+EXPO_PUBLIC_WORKOS_API_URL=http://localhost:4100
+```
+
+On the emulator's sign-in page, enter one of the test users' email addresses. The emulator is for the web app only: a phone can't reach `localhost` on your computer.
 
 ## Where the drug information comes from
 
@@ -88,27 +149,29 @@ Code: [`src/lib/drugs/`](src/lib/drugs/). Tests run against real labels saved in
 
 ## Data and privacy
 
-Everything is stored on the device (AsyncStorage on phones, local storage on the web). There is no account and no server. The drug lookups send only medicine names and RxNorm IDs to the public APIs above. Settings has an "Erase all data" button.
+Everything is stored on the device (AsyncStorage on phones, local storage on the web), separately for each account. There is no Dawa server. When accounts are turned on, WorkOS stores each account's name, email address and sign-in details; people and medicines are never sent to it. The drug lookups send only medicine names and RxNorm IDs to the public APIs above. Settings has an "Erase all data" button, which erases the signed-in account's data on this device.
 
 ## Project layout
 
 ```
 src/app/          screens (Expo Router: every file is a route)
 src/lib/drugs/    RxNorm, RxClass and openFDA clients, label parsing, the interaction checker
+src/lib/auth/     WorkOS AuthKit sign-in: PKCE on iOS and Android, authkit-js on the web
 src/lib/          data model, schedules, reminders
-src/store/        app state (zustand, saved to the device) and the drug information cache
+src/store/        app state (zustand, saved to the device per account), sign-in state, the drug information cache
 src/ui/           shared components, theme (light and dark), forms
-scripts/          fetch-fixtures.ts
+scripts/          fetch-fixtures.ts, the WorkOS emulator's test users
 ```
 
 ## Not done yet
 
-- **Sharing between caregivers.** Several people looking after one person, seeing the same doses. The plan is Supabase (accounts, a shared database, row-level security per household). This needs a Supabase project.
+- **Sharing between caregivers.** Several people looking after one person, seeing the same doses. Accounts now come from WorkOS. Sharing still needs a server and a shared database, with access per household, that accepts WorkOS access tokens.
+- **Deleting an account.** People can sign out and erase their data, but deleting the WorkOS account itself needs a server that holds the WorkOS API key. Apple and Google require apps that let people sign up to also let them delete their account, so this is needed before publishing to the stores.
 - **Reminders on the web.** Reminders work on iOS and Android only.
 - **Scanning a pill bottle** to add a medicine.
 - **A licensed interaction database** (such as First Databank or Medi-Span) for clinical severity ratings, if the app is published widely.
 - **App icon and splash artwork.** The current images are Expo's defaults.
-- **Native testing.** The web app and the unit tests have been run; the iOS and Android builds have not been tried on a device yet.
+- **Native testing.** The web app and the unit tests have been run, and sign-in has been tested on the web against the WorkOS emulator. The iOS and Android builds, sign-in included, have not been tried on a device yet, and sign-in has not been tried against a real WorkOS environment.
 
 ## Disclaimer
 

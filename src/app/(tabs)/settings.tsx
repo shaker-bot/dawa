@@ -3,8 +3,10 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Switch, View } from 'react-native';
 
+import { displayName } from '@/lib/auth/workos';
 import type { AppearanceSetting } from '@/lib/model';
 import { remindersSupported, requestReminderPermission } from '@/lib/reminders';
+import { useAuth } from '@/store/auth';
 import { useCare } from '@/store/care';
 import { useDrugCache } from '@/store/drugs';
 import { Button, Card, Chip, confirm, Field, Notice, Screen, SectionTitle, T } from '@/ui/components';
@@ -25,6 +27,10 @@ export default function SettingsScreen() {
   const clearDrugCache = useDrugCache((s) => s.clear);
   const cachedCount = useDrugCache((s) => Object.keys(s.profiles).length);
   const [permissionDenied, setPermissionDenied] = useState(false);
+  const authStatus = useAuth((s) => s.status);
+  const user = useAuth((s) => s.user);
+  const signOut = useAuth((s) => s.signOut);
+  const signedIn = authStatus === 'signed-in' && user;
 
   const toggleReminders = async (on: boolean) => {
     if (!on) {
@@ -38,6 +44,53 @@ export default function SettingsScreen() {
 
   return (
     <Screen>
+      {signedIn ? (
+        <>
+          <SectionTitle>Account</SectionTitle>
+          <Card>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
+              <View
+                style={{
+                  width: 44,
+                  height: 44,
+                  borderRadius: 22,
+                  backgroundColor: c.primarySoft,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}>
+                <T variant="heading" color={c.primary}>
+                  {displayName(user).charAt(0).toUpperCase()}
+                </T>
+              </View>
+              <View style={{ flex: 1, gap: 2 }}>
+                <T variant="body" style={{ fontWeight: '600' }}>
+                  {displayName(user)}
+                </T>
+                <T variant="small" selectable>
+                  {user.email}
+                </T>
+              </View>
+            </View>
+            <Button
+              title="Sign out"
+              kind="secondary"
+              icon="log-out-outline"
+              onPress={async () => {
+                if (
+                  await confirm(
+                    'Sign out?',
+                    'Your people and medicines stay on this device, and come back when you sign in again.',
+                    'Sign out',
+                  )
+                ) {
+                  await signOut();
+                }
+              }}
+            />
+          </Card>
+        </>
+      ) : null}
+
       <SectionTitle>You</SectionTitle>
       <Card>
         <Field
@@ -118,15 +171,20 @@ export default function SettingsScreen() {
       <SectionTitle>Data</SectionTitle>
       <Card>
         <T variant="body">
-          Everything is stored only on this device. Nothing is sent anywhere except medicine names, which are looked up
-          in the public drug databases above.
+          {signedIn
+            ? 'People, medicines and dose history are stored only on this device, kept apart for each account. Signing in sends your email to WorkOS, which runs Dawa accounts. Medicine names are looked up in the public drug databases above.'
+            : 'Everything is stored only on this device. Nothing is sent anywhere except medicine names, which are looked up in the public drug databases above.'}
         </T>
+        {authStatus === 'disabled' && __DEV__ ? (
+          <T variant="small">Accounts are off in this build. Set EXPO_PUBLIC_WORKOS_CLIENT_ID to turn on sign-in.</T>
+        ) : null}
         <Button
           title="Erase all data"
           kind="danger"
           icon="trash-outline"
           onPress={async () => {
-            if (await confirm('Erase all data?', 'People, medicines and dose history will be deleted from this device.', 'Erase', true)) {
+            const scope = signedIn ? ' for this account' : '';
+            if (await confirm('Erase all data?', `People, medicines and dose history${scope} will be deleted from this device.`, 'Erase', true)) {
               eraseAll();
               clearDrugCache();
               router.replace('/');

@@ -1,10 +1,11 @@
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useState } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
 import { Appearance, Platform, StyleSheet, View } from 'react-native';
 
 import { configureReminderHandling, remindersSupported, syncReminders } from '@/lib/reminders';
+import { useAuth } from '@/store/auth';
 import { useCare } from '@/store/care';
 import { useDrugCache } from '@/store/drugs';
 import { useColors, useScheme } from '@/ui/theme';
@@ -12,19 +13,17 @@ import { useColors, useScheme } from '@/ui/theme';
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
 configureReminderHandling();
 
-function isHydrated() {
-  return useCare.persist.hasHydrated() && useDrugCache.persist.hasHydrated();
-}
+const subscribeDrugCache = (onChange: () => void) => useDrugCache.persist.onFinishHydration(onChange);
+const drugCacheHydrated = () => useDrugCache.persist.hasHydrated();
 
-function useHydrated(): boolean {
-  const [hydrated, setHydrated] = useState(isHydrated);
+/** True once the saved session is restored, the account's data is open and the drug cache has loaded. */
+function useReady(): boolean {
+  const authReady = useAuth((s) => s.status !== 'loading');
+  const drugsReady = useSyncExternalStore(subscribeDrugCache, drugCacheHydrated, drugCacheHydrated);
   useEffect(() => {
-    const check = () => setHydrated(isHydrated());
-    const unsubscribers = [useCare.persist.onFinishHydration(check), useDrugCache.persist.onFinishHydration(check)];
-    check();
-    return () => unsubscribers.forEach((u) => u());
+    void useAuth.getState().start();
   }, []);
-  return hydrated;
+  return authReady && drugsReady;
 }
 
 /** Re-schedules reminders shortly after medicines, people or the reminder setting change. */
@@ -63,13 +62,17 @@ function useApplyAppearance(scheme: 'light' | 'dark', background: string) {
 export default function RootLayout() {
   const scheme = useScheme();
   const c = useColors();
-  const hydrated = useHydrated();
-  useReminderSync(hydrated);
+  const ready = useReady();
+  const status = useAuth((s) => s.status);
+  // While the saved session loads, keep the requested screen (hidden under the cover below) so a
+  // reload or deep link stays where it was. Only a confirmed sign-out switches to sign-in.
+  const showApp = status !== 'signed-out';
+  useReminderSync(ready && showApp);
   useApplyAppearance(scheme, c.background);
 
   useEffect(() => {
-    if (hydrated) SplashScreen.hideAsync().catch(() => undefined);
-  }, [hydrated]);
+    if (ready) SplashScreen.hideAsync().catch(() => undefined);
+  }, [ready]);
 
   const base = scheme === 'dark' ? DarkTheme : DefaultTheme;
   const theme = {
@@ -88,17 +91,23 @@ export default function RootLayout() {
           contentStyle: { backgroundColor: c.background },
           headerBackTitle: 'Back',
         }}>
-        <Stack.Screen name="(tabs)" options={{ headerShown: false, title: 'Today' }} />
-        <Stack.Screen name="person/new" options={{ title: 'Add a person', presentation: 'modal' }} />
-        <Stack.Screen name="person/[id]/index" options={{ title: '' }} />
-        <Stack.Screen name="person/[id]/edit" options={{ title: 'Edit person', presentation: 'modal' }} />
-        <Stack.Screen name="person/[id]/safety" options={{ title: 'Safety check' }} />
-        <Stack.Screen name="med/add" options={{ title: 'Add a medicine' }} />
-        <Stack.Screen name="med/[id]/index" options={{ title: '' }} />
-        <Stack.Screen name="med/[id]/edit" options={{ title: 'Edit medicine', presentation: 'modal' }} />
+        <Stack.Protected guard={showApp} redirectTo="sign-in">
+          <Stack.Screen name="(tabs)" options={{ headerShown: false, title: 'Today' }} />
+          <Stack.Screen name="person/new" options={{ title: 'Add a person', presentation: 'modal' }} />
+          <Stack.Screen name="person/[id]/index" options={{ title: '' }} />
+          <Stack.Screen name="person/[id]/edit" options={{ title: 'Edit person', presentation: 'modal' }} />
+          <Stack.Screen name="person/[id]/safety" options={{ title: 'Safety check' }} />
+          <Stack.Screen name="med/add" options={{ title: 'Add a medicine' }} />
+          <Stack.Screen name="med/[id]/index" options={{ title: '' }} />
+          <Stack.Screen name="med/[id]/edit" options={{ title: 'Edit medicine', presentation: 'modal' }} />
+        </Stack.Protected>
+        <Stack.Protected guard={!showApp} redirectTo="(tabs)">
+          <Stack.Screen name="sign-in" options={{ headerShown: false, title: 'Sign in' }} />
+        </Stack.Protected>
+        <Stack.Screen name="callback" options={{ headerShown: false }} />
       </Stack>
       {/* Covers the first frame on the web, where there is no splash screen, until saved data has loaded. */}
-      {!hydrated ? <View style={[StyleSheet.absoluteFill, { backgroundColor: c.background }]} /> : null}
+      {!ready ? <View style={[StyleSheet.absoluteFill, { backgroundColor: c.background }]} /> : null}
     </ThemeProvider>
   );
 }
