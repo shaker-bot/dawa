@@ -43,6 +43,11 @@ export async function requestReminderPermission(): Promise<boolean> {
   return asked.granted;
 }
 
+/** Cancels every scheduled reminder, e.g. when someone signs out. */
+export async function clearReminders(): Promise<void> {
+  if (remindersSupported) await Notifications.cancelAllScheduledNotificationsAsync();
+}
+
 /**
  * Replaces every scheduled reminder with one per dose time (per weekday where schedules differ),
  * listing whose medicines are due. Called whenever medicines, people or settings change.
