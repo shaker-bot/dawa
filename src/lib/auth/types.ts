@@ -12,8 +12,11 @@ export interface AuthClient {
    * closed the page. On the web the page navigates away and comes back signed in.
    */
   signIn(screen: ScreenHint): Promise<AuthUser | null>;
-  /** Forgets the session on this device and ends it at WorkOS. */
-  signOut(): Promise<void>;
+  /**
+   * Forgets the session on this device and ends it at WorkOS. With endSession false it only
+   * forgets it, e.g. after the account was deleted and the session is already gone.
+   */
+  signOut(options?: { endSession?: boolean }): Promise<void>;
   /** A current access token, refreshed if needed. For calling a backend later. */
   getAccessToken(): Promise<string>;
   /** Called when WorkOS rejects the saved session (expired or revoked), so the app can sign out. */

@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { View } from 'react-native';
 
+import { useDataSynced } from '@/store/auth';
 import { useCare } from '@/store/care';
 import { Button, Card, Divider, EmptyState, Monogram, Row, Screen, T } from '@/ui/components';
 import { space } from '@/ui/theme';
@@ -8,6 +9,7 @@ import { space } from '@/ui/theme';
 export default function PeopleScreen() {
   const people = useCare((s) => s.people);
   const meds = useCare((s) => s.meds);
+  const synced = useDataSynced();
 
   return (
     <Screen
@@ -47,7 +49,8 @@ export default function PeopleScreen() {
         </Card>
       )}
       <T variant="small">
-        Everything is stored on this device. Sharing with other caregivers is coming in a later version.
+        {synced ? 'Saved to your account and on this device.' : 'Everything is stored on this device.'} Sharing with other
+        caregivers is coming in a later version.
       </T>
     </Screen>
   );

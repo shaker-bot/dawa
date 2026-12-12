@@ -35,7 +35,7 @@ export default function EditPersonScreen() {
         onPress={async () => {
           const ok = await confirm(
             `Remove ${person.name}?`,
-            'Their medicines and dose history will be deleted from this device.',
+            'Their medicines and dose history will be deleted.',
             'Remove',
             true,
           );

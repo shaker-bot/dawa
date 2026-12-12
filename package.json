@@ -21,6 +21,7 @@
     "expo-status-bar": "~58.0.6",
     "expo-system-ui": "~58.0.7",
     "expo-web-browser": "~58.1.0",
+    "pg": "^8.23.1",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "react-native": "0.88.2",
@@ -35,6 +36,7 @@
   "devDependencies": {
     "@types/jest": "^30.0.0",
     "@types/node": "^26.6.12",
+    "@types/pg": "^8.23.1",
     "@types/react": "~19.3.0",
     "@workos/emulate": "^0.22.0",
     "eslint": "^9.0.0",
@@ -54,7 +56,8 @@
     "lint": "expo lint",
     "fixtures": "tsx scripts/fetch-fixtures.ts",
     "export:web": "expo export --platform web",
-    "auth:emulator": "workos-emulate --interactive --seed scripts/auth-emulator-seed.json"
+    "auth:emulator": "workos-emulate --interactive --seed scripts/auth-emulator-seed.json",
+    "api:dev": "tsx --env-file-if-exists=.env.local scripts/api-dev.ts"
   },
   "private": true,
   "jest": {

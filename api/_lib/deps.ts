@@ -1,0 +1,90 @@
+/**
+ * The real dependencies: Postgres (Neon on Vercel) through DATABASE_URL, and WorkOS.
+ *
+ * Environment variables, set in the Vercel project:
+ * - DATABASE_URL: a Postgres connection string. Adding Neon from the Vercel Marketplace sets it.
+ * - EXPO_PUBLIC_WORKOS_CLIENT_ID: the same client ID the app is built with.
+ * - EXPO_PUBLIC_WORKOS_API_URL (optional): the same WorkOS API URL the app uses.
+ * - WORKOS_API_KEY: secret, sk_... Used only to delete accounts. Never prefix it with EXPO_PUBLIC_.
+ */
+import { Pool } from 'pg';
+
+import type { CareStore, Deps, SavedCare } from './handlers';
+import { jwksFetcher, verifyAccessToken } from './token';
+
+function required(name: string): string {
+  const value = process.env[name]?.trim();
+  if (!value) throw new Error(`${name} is not set.`);
+  return value;
+}
+
+export function postgresStore(pool: Pool): CareStore {
+  let ready: Promise<unknown> | undefined;
+  // Creates the one table on first use, so a new database needs no setup step.
+  const setUp = () =>
+    (ready ??= pool
+      .query(
+        `create table if not exists care_data (
+           user_id text primary key,
+           data jsonb not null,
+           saved_at timestamptz not null,
+           updated_at timestamptz not null default now()
+         )`,
+      )
+      .catch((error) => {
+        ready = undefined;
+        throw error;
+      }));
+
+  return {
+    async get(userId) {
+      await setUp();
+      const { rows } = await pool.query<{ data: unknown; saved_at: Date }>(
+        'select data, saved_at from care_data where user_id = $1',
+        [userId],
+      );
+      return rows[0] ? { data: rows[0].data, savedAt: rows[0].saved_at.toISOString() } : null;
+    },
+    async put(userId, care: SavedCare) {
+      await setUp();
+      const { rowCount } = await pool.query(
+        `insert into care_data (user_id, data, saved_at) values ($1, $2, $3)
+         on conflict (user_id) do update set data = excluded.data, saved_at = excluded.saved_at, updated_at = now()
+         where care_data.saved_at <= excluded.saved_at`,
+        [userId, JSON.stringify(care.data), care.savedAt],
+      );
+      return rowCount === 1;
+    },
+    async remove(userId) {
+      await setUp();
+      await pool.query('delete from care_data where user_id = $1', [userId]);
+    },
+  };
+}
+
+let deps: Deps | undefined;
+
+export function defaultDeps(): Deps {
+  if (deps) return deps;
+  const clientId = required('EXPO_PUBLIC_WORKOS_CLIENT_ID');
+  const apiUrl = (process.env.EXPO_PUBLIC_WORKOS_API_URL?.trim() || 'https://api.workos.com').replace(/\/+$/, '');
+  const keys = jwksFetcher(`${apiUrl}/sso/jwks/${encodeURIComponent(clientId)}`);
+  // One connection per function instance; use Neon's pooled connection string.
+  const pool = new Pool({ connectionString: required('DATABASE_URL'), max: 1 });
+
+  deps = {
+    verify: (token) => verifyAccessToken(token, keys),
+    store: postgresStore(pool),
+    async deleteUser(userId) {
+      const response = await fetch(`${apiUrl}/user_management/users/${encodeURIComponent(userId)}`, {
+        method: 'DELETE',
+        headers: { authorization: `Bearer ${required('WORKOS_API_KEY')}` },
+      });
+      // 404: already gone, which is what was asked for.
+      if (!response.ok && response.status !== 404) {
+        throw new Error(`WorkOS user delete failed: ${response.status} ${await response.text()}`);
+      }
+    },
+  };
+  return deps;
+}
