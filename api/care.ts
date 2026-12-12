@@ -3,6 +3,6 @@ import { handleCare } from './_lib/handlers';
 
 export default {
   fetch(request: Request) {
-    return handleCare(request, defaultDeps());
+    return handleCare(request, defaultDeps);
   },
 };

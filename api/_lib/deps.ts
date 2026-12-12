@@ -2,19 +2,20 @@
  * The real dependencies: Postgres (Neon on Vercel) through DATABASE_URL, and WorkOS.
  *
  * Environment variables, set in the Vercel project:
- * - DATABASE_URL: a Postgres connection string. Adding Neon from the Vercel Marketplace sets it.
+ * - DATABASE_URL: a Postgres connection string. Adding Neon from the Vercel Marketplace sets it,
+ *   sometimes with a prefix (e.g. DAWA_DB_DATABASE_URL), which also works. Not the _UNPOOLED one.
  * - EXPO_PUBLIC_WORKOS_CLIENT_ID: the same client ID the app is built with.
  * - EXPO_PUBLIC_WORKOS_API_URL (optional): the same WorkOS API URL the app uses.
  * - WORKOS_API_KEY: secret, sk_... Used only to delete accounts. Never prefix it with EXPO_PUBLIC_.
  */
 import { Pool } from 'pg';
 
-import type { CareStore, Deps, SavedCare } from './handlers';
+import { type CareStore, ConfigError, type Deps, type SavedCare } from './handlers';
 import { jwksFetcher, verifyAccessToken } from './token';
 
 function required(name: string): string {
   const value = process.env[name]?.trim();
-  if (!value) throw new Error(`${name} is not set.`);
+  if (!value) throw new ConfigError(`${name} is not set in this deployment's environment variables.`);
   return value;
 }
 
@@ -70,7 +71,12 @@ export function defaultDeps(): Deps {
   const apiUrl = (process.env.EXPO_PUBLIC_WORKOS_API_URL?.trim() || 'https://api.workos.com').replace(/\/+$/, '');
   const keys = jwksFetcher(`${apiUrl}/sso/jwks/${encodeURIComponent(clientId)}`);
   // One connection per function instance; use Neon's pooled connection string.
-  const pool = new Pool({ connectionString: required('DATABASE_URL'), max: 1 });
+  // Vercel's Neon integration may add a prefix, such as DAWA_DB_DATABASE_URL.
+  const databaseUrl =
+    process.env.DATABASE_URL?.trim() ||
+    Object.entries(process.env).find(([name, value]) => name.endsWith('_DATABASE_URL') && value?.trim())?.[1]?.trim();
+  if (!databaseUrl) throw new ConfigError('DATABASE_URL is not set in this deployment\'s environment variables.');
+  const pool = new Pool({ connectionString: databaseUrl, max: 1 });
 
   deps = {
     verify: (token) => verifyAccessToken(token, keys),

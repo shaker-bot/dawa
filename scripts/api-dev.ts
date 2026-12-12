@@ -33,7 +33,7 @@ createServer(async (req, res) => {
     headers: req.headers as Record<string, string>,
     body: chunks.length && req.method !== 'GET' ? Buffer.concat(chunks) : undefined,
   });
-  const response = await handler(request, defaultDeps());
+  const response = await handler(request, defaultDeps);
   console.log(`${req.method} ${url.pathname} ${response.status}`);
   res.writeHead(response.status, Object.fromEntries(response.headers));
   res.end(Buffer.from(await response.arrayBuffer()));
