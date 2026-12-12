@@ -36,6 +36,12 @@ npm run fixtures    # re-downloads the 10 drug profiles the tests use, and print
 
 `npm run fixtures` calls the live drug APIs. Behind a proxy, set `NODE_USE_ENV_PROXY=1`.
 
+### Dependency notes
+
+- **`overrides` in `package.json`.** Jest 30 and `jest-expo` still depend on old versions of `glob`, `test-exclude`, `minimatch` and `jsdom`. Those old versions are deprecated, and `npm audit` reports them as vulnerable. The overrides swap in current versions. They only affect the test tools, not the app. Remove them once a Jest or `jest-expo` release ships these versions itself, and check that `npm audit` stays clean.
+- **`allowScripts` in `package.json`.** npm 12 blocks dependencies' install scripts unless they are listed here. `esbuild`, `@parcel/watcher` and `fsevents` are denied because none of them needs its script: each ships a prebuilt binary. Older npm versions ignore this field.
+- **ESLint 9 is deprecated, but stays.** Expo's lint config (`eslint-config-expo`, including the SDK 59 release) only supports ESLint below 10. Upgrade ESLint when Expo's config does.
+
 ### Building for the stores
 
 Builds and store uploads use [EAS](https://docs.expo.dev/eas/), so no local Xcode or Android Studio is needed:

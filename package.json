@@ -58,5 +58,21 @@
     "setupFiles": [
       "<rootDir>/jest/setup.ts"
     ]
+  },
+  "overrides": {
+    "glob": "^15.0.3",
+    "test-exclude": {
+      ".": "^8.0.0",
+      "minimatch": "^11.0.12"
+    },
+    "@expo/fingerprint": {
+      "minimatch": "^11.0.12"
+    },
+    "jsdom": "^31.2.0"
+  },
+  "allowScripts": {
+    "@parcel/watcher": false,
+    "esbuild": false,
+    "fsevents": false
   }
 }
