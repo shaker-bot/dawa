@@ -3,6 +3,8 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 
 import { displayName } from '@/lib/auth/workos';
+import { buildCareExport } from '@/lib/export';
+import { deliverCareExport } from '@/lib/export-file';
 import type { AppearanceSetting } from '@/lib/model';
 import { remindersSupported, requestReminderPermission } from '@/lib/reminders';
 import { useAuth } from '@/store/auth';
@@ -48,8 +50,35 @@ export default function SettingsScreen() {
   const deleteAccount = useAuth((s) => s.deleteAccount);
   const [deleteError, setDeleteError] = useState<string>();
   const [deleting, setDeleting] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState<string>();
   const signedIn = authStatus === 'signed-in' && user;
   const synced = signedIn && canDeleteAccount;
+
+  const exportData = async () => {
+    setExporting(true);
+    setExportError(undefined);
+    try {
+      const { people, meds, logs, settings: current } = useCare.getState();
+      const at = new Date();
+      const account = signedIn ? { id: user.id, email: user.email, name: displayName(user) } : undefined;
+      const doc = buildCareExport({
+        people,
+        meds,
+        logs,
+        settings: current,
+        account,
+        exportedAt: at.toISOString(),
+      });
+      await deliverCareExport(doc, account?.name || current.caregiverName);
+    } catch (error) {
+      setExportError(
+        `The data was not exported. ${error instanceof Error ? error.message : ''} Please try again.`.trim(),
+      );
+    } finally {
+      setExporting(false);
+    }
+  };
 
   const toggleReminders = async (on: boolean) => {
     if (!on) {
@@ -214,6 +243,24 @@ export default function SettingsScreen() {
           </Text>
           {authStatus === 'disabled' && __DEV__ ? (
             <Text variant="bodySmall">Accounts are off in this build. Set EXPO_PUBLIC_WORKOS_CLIENT_ID to turn on sign-in.</Text>
+          ) : null}
+          <Button
+            title="Export data"
+            kind="secondary"
+            icon="download-outline"
+            loading={exporting}
+            accessibilityLabel="Export data as JSON"
+            onPress={() => {
+              void exportData();
+            }}
+          />
+          <Text variant="bodySmall">
+            A JSON file of the people, medicines and dose history, to keep or open in another system.
+          </Text>
+          {exportError ? (
+            <Notice tone="warning" icon="alert-circle-outline">
+              {exportError}
+            </Notice>
           ) : null}
           <Button
             title="Erase all data"
