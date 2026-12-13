@@ -30,7 +30,7 @@ export interface ListItemProps {
   subtitle?: ReactNode;
   /** Usually an Avatar. Its slot is a fixed width so `children` line up with the text. */
   leading?: ReactNode;
-  /** Replaces the chevron, e.g. with a badge. */
+  /** Shown at the end of the row, before the chevron, e.g. a badge. */
   trailing?: ReactNode;
   onPress?: () => void;
   /** Opens a page outside the app: shows an "open" icon and announces itself as a link. */
@@ -63,13 +63,20 @@ export function ListItem({
     accessibilityLabel ??
     (typeof title === 'string' ? [title, typeof subtitle === 'string' ? subtitle : undefined].filter(Boolean).join(', ') : undefined);
 
+  const chevron = onPress ? (
+    <View style={[{ transform: [{ translateX: hovered && !external ? 3 : 0 }] }, webTransformTransition]}>
+      <Icon name={external ? 'open-outline' : 'chevron-forward'} tone={hovered ? 'default' : 'tertiary'} />
+    </View>
+  ) : null;
   const end =
-    trailing ??
-    (onPress ? (
-      <View style={[{ transform: [{ translateX: hovered && !external ? 3 : 0 }] }, webTransformTransition]}>
-        <Icon name={external ? 'open-outline' : 'chevron-forward'} tone={hovered ? 'default' : 'tertiary'} />
-      </View>
-    ) : null);
+    trailing && chevron ? (
+      <HStack gap="sm">
+        {trailing}
+        {chevron}
+      </HStack>
+    ) : (
+      (trailing ?? chevron)
+    );
 
   const content = (
     <>

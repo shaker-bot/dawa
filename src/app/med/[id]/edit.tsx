@@ -2,7 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 
 import { shortName } from '@/lib/schedule';
 import { useCare } from '@/store/care';
-import { Screen, T } from '@/ui/components';
+import { Screen, Text } from '@/ui/kit';
 import { MedForm } from '@/ui/med-form';
 
 export default function EditMedicineScreen() {
@@ -13,14 +13,16 @@ export default function EditMedicineScreen() {
   if (!med) {
     return (
       <Screen>
-        <T variant="muted">This medicine was removed.</T>
+        <Text variant="body" tone="secondary">
+          This medicine was removed.
+        </Text>
       </Screen>
     );
   }
 
   return (
     <Screen>
-      <T variant="heading">{shortName(med.name)}</T>
+      <Text variant="title">{shortName(med.name)}</Text>
       <MedForm
         initial={med}
         productName={med.name}

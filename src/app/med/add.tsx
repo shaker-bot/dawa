@@ -1,6 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { View } from 'react-native';
 
 import { customKey } from '@/lib/drugs/profile';
 import { getProducts, searchDrugs } from '@/lib/drugs/rxnorm';
@@ -8,9 +7,8 @@ import type { DrugConcept } from '@/lib/drugs/types';
 import { shortName } from '@/lib/schedule';
 import { useCare } from '@/store/care';
 import { loadProfile } from '@/store/drugs';
-import { Button, Card, Divider, Field, Loading, Notice, Row, Screen, SectionTitle, T } from '@/ui/components';
+import { Button, Card, Chip, HStack, ListGroup, ListItem, Loading, Notice, Screen, Section, Text, TextField, VStack } from '@/ui/kit';
 import { MedForm } from '@/ui/med-form';
-import { space } from '@/ui/theme';
 
 type Choice = { rxcui?: string; name: string };
 
@@ -58,8 +56,8 @@ function SearchStep({ onPickConcept, onPickCustom }: { onPickConcept: (c: DrugCo
   const error = current?.error;
 
   return (
-    <View style={{ gap: space.md }}>
-      <Field
+    <VStack gap="md">
+      <TextField
         label="Medicine name"
         placeholder="Brand or generic, e.g. Lipitor or atorvastatin"
         value={query}
@@ -71,20 +69,23 @@ function SearchStep({ onPickConcept, onPickCustom }: { onPickConcept: (c: DrugCo
         hint="Searches the US National Library of Medicine's RxNorm list."
       />
       {loading ? <Loading label="Searching…" /> : null}
-      {error ? <Notice tone="warning" icon="cloud-offline-outline">{error}</Notice> : null}
-      {correctedTo ? <T variant="small">{`Showing results for "${correctedTo}"`}</T> : null}
+      {error ? (
+        <Notice tone="warning" icon="cloud-offline-outline">
+          {error}
+        </Notice>
+      ) : null}
+      {correctedTo ? <Text variant="bodySmall">{`Showing results for "${correctedTo}"`}</Text> : null}
       {results.length > 0 ? (
-        <Card style={{ gap: 0, paddingVertical: space.sm }}>
-          {results.map((r, i) => (
-            <View key={r.rxcui}>
-              {i > 0 ? <Divider /> : null}
-              <Row title={r.name} onPress={() => onPickConcept(r)} />
-            </View>
+        <ListGroup>
+          {results.map((r) => (
+            <ListItem key={r.rxcui} title={r.name} onPress={() => onPickConcept(r)} />
           ))}
-        </Card>
+        </ListGroup>
       ) : null}
       {current && results.length === 0 && !error ? (
-        <T variant="muted">No matches in RxNorm. Supplements and some products are not listed.</T>
+        <Text variant="body" tone="secondary">
+          No matches in RxNorm. Supplements and some products are not listed.
+        </Text>
       ) : null}
       {query.trim().length >= 2 ? (
         <Button
@@ -94,11 +95,11 @@ function SearchStep({ onPickConcept, onPickCustom }: { onPickConcept: (c: DrugCo
           onPress={() => onPickCustom(query.trim())}
         />
       ) : null}
-      <T variant="small">
+      <Text variant="bodySmall">
         Typed-in items (vitamins, herbal products) have no FDA label, but other labels are still checked for their
         name.
-      </T>
-    </View>
+      </Text>
+    </VStack>
   );
 }
 
@@ -117,23 +118,24 @@ function ProductStep({ concept, onPick }: { concept: DrugConcept; onPick: (c: Ch
   }, [concept]);
 
   return (
-    <View style={{ gap: space.md }}>
-      <T variant="title">{concept.name}</T>
-      <T variant="muted">Pick the strength and form on the label, if you know it.</T>
+    <VStack gap="md">
+      <VStack gap="xs">
+        <Text variant="title">{concept.name}</Text>
+        <Text variant="body" tone="secondary">
+          Pick the strength and form on the label, if you know it.
+        </Text>
+      </VStack>
       <Button title={`Not sure: just "${concept.name}"`} kind="secondary" onPress={() => onPick(concept)} />
       {error ? <Notice tone="warning">{error}</Notice> : null}
       {!products && !error ? <Loading label="Loading strengths…" /> : null}
       {products && products.length > 0 ? (
-        <Card style={{ gap: 0, paddingVertical: space.sm }}>
-          {products.slice(0, 60).map((p, i) => (
-            <View key={p.rxcui}>
-              {i > 0 ? <Divider /> : null}
-              <Row title={<T variant="body">{p.name}</T>} onPress={() => onPick(p)} />
-            </View>
+        <ListGroup>
+          {products.slice(0, 60).map((p) => (
+            <ListItem key={p.rxcui} title={<Text variant="body">{p.name}</Text>} onPress={() => onPick(p)} />
           ))}
-        </Card>
+        </ListGroup>
       ) : null}
-    </View>
+    </VStack>
   );
 }
 
@@ -163,19 +165,24 @@ export default function AddMedicineScreen() {
   return (
     <Screen>
       {people.length > 1 && !choice ? (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
-          {people.map((p) => (
-            <Button
-              key={p.id}
-              title={p.name}
-              compact
-              kind={p.id === person.id ? 'primary' : 'secondary'}
-              onPress={() => setForPerson(p.id)}
-            />
-          ))}
-        </View>
+        <VStack gap="sm">
+          <Text variant="label" tone="default">
+            For
+          </Text>
+          <HStack gap="sm" wrap accessibilityRole="radiogroup">
+            {people.map((p) => (
+              <Chip
+                key={p.id}
+                label={p.name}
+                accessibilityRole="radio"
+                selected={p.id === person.id}
+                onPress={() => setForPerson(p.id)}
+              />
+            ))}
+          </HStack>
+        </VStack>
       ) : (
-        <T variant="label">{`For ${person.name}`}</T>
+        <Text variant="label">{`For ${person.name}`}</Text>
       )}
 
       {!concept && !choice ? (
@@ -185,45 +192,40 @@ export default function AddMedicineScreen() {
       {concept && !choice ? (
         <>
           <ProductStep concept={concept} onPick={setChoice} />
-          <Button title="Back to search" kind="ghost" onPress={() => setConcept(undefined)} />
+          <Button title="Back to search" kind="ghost" icon="arrow-back" self="start" onPress={() => setConcept(undefined)} />
         </>
       ) : null}
 
       {choice ? (
         <>
-          <Card>
-            <T variant="label">Medicine</T>
-            <T variant="heading">{shortName(choice.name)}</T>
-            {shortName(choice.name) !== choice.name ? <T variant="small">{choice.name}</T> : null}
-            <Button
-              title="Change"
-              kind="ghost"
-              compact
-              style={{ alignSelf: 'flex-start' }}
-              onPress={() => setChoice(undefined)}
-            />
+          <Card gap="xs">
+            <Text variant="label">Medicine</Text>
+            <Text variant="heading">{shortName(choice.name)}</Text>
+            {shortName(choice.name) !== choice.name ? <Text variant="bodySmall">{choice.name}</Text> : null}
+            <Button title="Change" kind="ghost" size="sm" self="start" onPress={() => setChoice(undefined)} />
           </Card>
           {duplicate ? (
             <Notice tone="warning" icon="copy-outline" title="Already on the list">
               {`${person.name} already has ${shortName(duplicate.name)}.`}
             </Notice>
           ) : null}
-          <SectionTitle>Dose</SectionTitle>
-          <MedForm
-            productName={choice.name}
-            submitLabel="Save medicine"
-            onSubmit={(value) => {
-              const med = addMedication({
-                personId: person.id,
-                name: choice.name,
-                rxcui: choice.rxcui,
-                profileKey: choice.rxcui ?? customKey(choice.name),
-                ...value,
-              });
-              loadProfile(med).catch(() => undefined);
-              router.replace(`/med/${med.id}`);
-            }}
-          />
+          <Section title="Dose">
+            <MedForm
+              productName={choice.name}
+              submitLabel="Save medicine"
+              onSubmit={(value) => {
+                const med = addMedication({
+                  personId: person.id,
+                  name: choice.name,
+                  rxcui: choice.rxcui,
+                  profileKey: choice.rxcui ?? customKey(choice.name),
+                  ...value,
+                });
+                loadProfile(med).catch(() => undefined);
+                router.replace(`/med/${med.id}`);
+              }}
+            />
+          </Section>
         </>
       ) : null}
     </Screen>
