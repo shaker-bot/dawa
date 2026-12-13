@@ -1,11 +1,19 @@
 import type { ReactNode } from 'react';
-import { Platform, type StyleProp, StyleSheet, type ViewStyle } from 'react-native';
-import Animated, { css, cubicBezier, Easing, LinearTransition, ReduceMotion, useReducedMotion } from 'react-native-reanimated';
+import { Platform, type StyleProp, type ViewStyle } from 'react-native';
+import Animated, {
+  css,
+  type CSSAnimationProperties,
+  cubicBezier,
+  Easing,
+  LinearTransition,
+  ReduceMotion,
+  useReducedMotion,
+} from 'react-native-reanimated';
 
 import { motion } from './theme';
 
 const easeOut = Easing.bezier(...motion.ease);
-const easeCss = cubicBezier(...motion.ease);
+export const easeCss = cubicBezier(...motion.ease);
 
 /*
  * Entrances use Reanimated's CSS animations rather than its layout animations: they run once on
@@ -43,23 +51,14 @@ export function Reveal({
   style?: StyleProp<ViewStyle>;
 }) {
   const reduced = useReducedMotion();
-  return (
-    <Animated.View
-      style={
-        reduced
-          ? style
-          : {
-              ...StyleSheet.flatten(style),
-              animationName: rise,
-              animationDuration: motion.slow,
-              animationDelay: Math.min(index, 8) * motion.stagger,
-              animationTimingFunction: easeCss,
-              animationFillMode: 'backwards',
-            }
-      }>
-      {children}
-    </Animated.View>
-  );
+  const animation: CSSAnimationProperties = {
+    animationName: rise,
+    animationDuration: motion.slow,
+    animationDelay: Math.min(index, 8) * motion.stagger,
+    animationTimingFunction: easeCss,
+    animationFillMode: 'backwards',
+  };
+  return <Animated.View style={reduced ? style : [style, animation]}>{children}</Animated.View>;
 }
 
 /**
@@ -68,14 +67,10 @@ export function Reveal({
  */
 export function FadeIn({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
   const reduced = useReducedMotion();
-  return (
-    <Animated.View
-      style={
-        reduced
-          ? style
-          : { ...StyleSheet.flatten(style), animationName: fade, animationDuration: motion.base, animationTimingFunction: easeCss }
-      }>
-      {children}
-    </Animated.View>
-  );
+  const animation: CSSAnimationProperties = {
+    animationName: fade,
+    animationDuration: motion.base,
+    animationTimingFunction: easeCss,
+  };
+  return <Animated.View style={reduced ? style : [style, animation]}>{children}</Animated.View>;
 }

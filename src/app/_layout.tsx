@@ -9,7 +9,7 @@ import { useAuth } from '@/store/auth';
 import { useCare } from '@/store/care';
 import { useDrugCache } from '@/store/drugs';
 import { useAppFonts } from '@/ui/fonts';
-import { family, useColors, useScheme } from '@/ui/theme';
+import { family, typeScale, useColors, useScheme } from '@/ui/theme';
 
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
 configureReminderHandling();
@@ -80,7 +80,7 @@ export default function RootLayout() {
   const base = scheme === 'dark' ? DarkTheme : DefaultTheme;
   const theme = {
     ...base,
-    colors: { ...base.colors, primary: c.primary, background: c.background, card: c.card, text: c.text, border: c.border },
+    colors: { ...base.colors, primary: c.primary, background: c.background, card: c.surface, text: c.text, border: c.border },
   };
 
   return (
@@ -89,8 +89,8 @@ export default function RootLayout() {
       <Stack
         screenOptions={{
           headerTintColor: c.primary,
-          headerTitleStyle: { color: c.text, fontFamily: family.display, fontSize: 20 },
-          headerBackTitleStyle: { fontFamily: family.sansMedium },
+          headerTitleStyle: { color: c.text, fontFamily: family.bold, fontSize: typeScale.heading.fontSize },
+          headerBackTitleStyle: { fontFamily: family.medium, fontSize: typeScale.body.fontSize },
           headerStyle: { backgroundColor: c.background },
           headerShadowVisible: false,
           contentStyle: { backgroundColor: c.background },

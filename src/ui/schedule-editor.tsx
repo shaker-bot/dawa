@@ -1,11 +1,9 @@
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
 
 import type { Schedule, Weekday } from '@/lib/model';
 import { formatTime, parseTime, sortTimes, WEEKDAY_SHORT } from '@/lib/schedule';
 
-import { Button, Chip, Field, T } from './components';
-import { space } from './theme';
+import { Button, Chip, HStack, SegmentedControl, Text, TextField, VStack } from './kit';
 
 const PRESETS: { time: string; label: string }[] = [
   { time: '08:00', label: 'Morning' },
@@ -48,70 +46,72 @@ export function ScheduleEditor({ value, onChange }: { value: Schedule; onChange:
   };
 
   return (
-    <View style={{ gap: space.md }}>
-      <View style={styles.wrap}>
-        <Chip label="On a schedule" icon="time-outline" selected={value.kind === 'scheduled'} onPress={() => onChange(scheduled)} />
-        <Chip
-          label="As needed"
-          icon="hand-left-outline"
-          selected={value.kind === 'as-needed'}
-          onPress={() => onChange({ kind: 'as-needed', minHoursBetween: Number(minHours) || undefined })}
-        />
-      </View>
+    <VStack gap="lg">
+      <SegmentedControl
+        accessibilityLabel="How it is taken"
+        options={[
+          { value: 'scheduled', label: 'On a schedule', icon: 'time-outline' },
+          { value: 'as-needed', label: 'As needed', icon: 'hand-left-outline' },
+        ]}
+        value={value.kind}
+        onChange={(kind) =>
+          onChange(kind === 'scheduled' ? scheduled : { kind: 'as-needed', minHoursBetween: Number(minHours) || undefined })
+        }
+      />
 
       {value.kind === 'scheduled' ? (
         <>
-          <T variant="small" style={{ fontWeight: '600' }}>
-            Times
-          </T>
-          <View style={styles.wrap}>
-            {PRESETS.map((p) => (
-              <Chip
-                key={p.time}
-                label={`${p.label} ${formatTime(p.time)}`}
-                selected={scheduled.times.includes(p.time)}
-                onPress={() => toggleTime(p.time)}
-              />
-            ))}
-            {scheduled.times
-              .filter((t) => !PRESETS.some((p) => p.time === t))
-              .map((t) => (
-                <Chip key={t} label={formatTime(t)} icon="close" selected onPress={() => toggleTime(t)} />
+          <VStack gap="sm">
+            <Text variant="label" tone="default">
+              Times
+            </Text>
+            <HStack gap="sm" wrap>
+              {PRESETS.map((p) => (
+                <Chip
+                  key={p.time}
+                  label={`${p.label} ${formatTime(p.time)}`}
+                  selected={scheduled.times.includes(p.time)}
+                  onPress={() => toggleTime(p.time)}
+                />
               ))}
-          </View>
-          <View style={styles.addTime}>
-            <View style={{ flex: 1 }}>
-              <Field
-                label="Another time"
-                placeholder="e.g. 7:30 or 2pm"
-                value={customTime}
-                onChangeText={setCustomTime}
-                onSubmitEditing={addCustom}
-                error={timeError}
-                autoCapitalize="none"
-                returnKeyType="done"
-              />
-            </View>
-            <Button title="Add" kind="secondary" onPress={addCustom} style={{ marginTop: 22 }} />
-          </View>
+              {scheduled.times
+                .filter((t) => !PRESETS.some((p) => p.time === t))
+                .map((t) => (
+                  <Chip key={t} label={formatTime(t)} icon="close" selected onPress={() => toggleTime(t)} />
+                ))}
+            </HStack>
+          </VStack>
+          <TextField
+            label="Another time"
+            placeholder="e.g. 7:30 or 2pm"
+            value={customTime}
+            onChangeText={setCustomTime}
+            onSubmitEditing={addCustom}
+            error={timeError}
+            autoCapitalize="none"
+            returnKeyType="done"
+            accessory={<Button title="Add" kind="secondary" onPress={addCustom} />}
+          />
 
-          <T variant="small" style={{ fontWeight: '600' }}>
-            Days
-          </T>
-          <View style={styles.wrap}>
-            <Chip label="Every day" selected={everyDay} onPress={() => onChange({ ...scheduled, days: [] })} />
-            {ALL_DAYS.map((d) => (
-              <Chip
-                key={d}
-                label={WEEKDAY_SHORT[d]}
-                selected={!everyDay && scheduled.days.includes(d)}
-                onPress={() => toggleDay(d)}
-              />
-            ))}
-          </View>
+          <VStack gap="sm">
+            <Text variant="label" tone="default">
+              Days
+            </Text>
+            <HStack gap="sm" wrap>
+              <Chip label="Every day" selected={everyDay} onPress={() => onChange({ ...scheduled, days: [] })} />
+              {ALL_DAYS.map((d) => (
+                <Chip
+                  key={d}
+                  label={WEEKDAY_SHORT[d]}
+                  selected={!everyDay && scheduled.days.includes(d)}
+                  onPress={() => toggleDay(d)}
+                />
+              ))}
+            </HStack>
+          </VStack>
         </>
       ) : (
-        <Field
+        <TextField
           label="Hours between doses (optional)"
           hint="Shows when the next dose is allowed, if the instructions say e.g. every 6 hours."
           keyboardType="number-pad"
@@ -123,7 +123,7 @@ export function ScheduleEditor({ value, onChange }: { value: Schedule; onChange:
           }}
         />
       )}
-    </View>
+    </VStack>
   );
 }
 
@@ -131,8 +131,3 @@ export function scheduleError(schedule: Schedule): string | undefined {
   if (schedule.kind === 'scheduled' && schedule.times.length === 0) return 'Pick at least one time.';
   return undefined;
 }
-
-const styles = StyleSheet.create({
-  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-  addTime: { flexDirection: 'row', gap: space.sm, alignItems: 'flex-start' },
-});

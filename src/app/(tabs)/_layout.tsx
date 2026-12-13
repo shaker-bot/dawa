@@ -2,17 +2,17 @@ import { Tabs } from 'expo-router/js-tabs';
 import { useWindowDimensions } from 'react-native';
 
 import { TabBar } from '@/ui/tab-bar';
-import { useColors, wideBreakpoint } from '@/ui/theme';
+import { layout, useColors } from '@/ui/theme';
 
 export default function TabsLayout() {
   const c = useColors();
   const { width } = useWindowDimensions();
-  const wide = width >= wideBreakpoint;
+  const wide = width >= layout.wideBreakpoint;
   return (
     <Tabs
       tabBar={(props) => <TabBar {...props} />}
       screenOptions={{
-        // Tab screens draw their own large serif titles, so the navigation header is hidden.
+        // Tab screens draw their own large titles, so the navigation header is hidden.
         headerShown: false,
         tabBarPosition: wide ? 'left' : 'bottom',
         animation: 'fade',

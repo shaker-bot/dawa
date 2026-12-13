@@ -1,11 +1,9 @@
 import { useState } from 'react';
-import { View } from 'react-native';
 
 import type { Person } from '@/lib/model';
 import type { NewPerson } from '@/store/care';
 
-import { Button, Chip, Field, T } from './components';
-import { space } from './theme';
+import { Button, Card, Chip, HStack, Text, TextField, VStack } from './kit';
 
 const COMMON_ALLERGIES = ['Penicillin', 'Sulfa', 'Aspirin', 'NSAIDs', 'Codeine', 'Latex'];
 
@@ -49,51 +47,49 @@ export function PersonForm({
   };
 
   return (
-    <View style={{ gap: space.lg }}>
-      <Field
-        label="Name"
-        placeholder="e.g. Mom, Grandpa Joe"
-        value={name}
-        onChangeText={(t) => {
-          setName(t);
-          setError(undefined);
-        }}
-        error={error}
-        autoFocus={!initial}
-        returnKeyType="next"
-      />
-      <View style={{ gap: space.sm }}>
-        <T variant="small" style={{ fontWeight: '600' }}>
-          Allergies
-        </T>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
-          {[...COMMON_ALLERGIES, ...allergies.filter((a) => !COMMON_ALLERGIES.some((c) => c.toLowerCase() === a.toLowerCase()))].map(
-            (a) => (
-              <Chip
-                key={a}
-                label={a}
-                selected={allergies.some((x) => x.toLowerCase() === a.toLowerCase())}
-                onPress={() => toggle(a)}
-              />
-            ),
-          )}
-        </View>
-        <Field
+    <VStack gap="lg">
+      <Card gap="lg">
+        <TextField
+          label="Name"
+          placeholder="e.g. Mom, Grandpa Joe"
+          value={name}
+          onChangeText={(t) => {
+            setName(t);
+            setError(undefined);
+          }}
+          error={error}
+          autoFocus={!initial}
+          returnKeyType="next"
+        />
+        <VStack gap="sm">
+          <Text variant="label" tone="default">
+            Allergies
+          </Text>
+          <HStack gap="sm" wrap>
+            {[...COMMON_ALLERGIES, ...allergies.filter((a) => !COMMON_ALLERGIES.some((c) => c.toLowerCase() === a.toLowerCase()))].map(
+              (a) => (
+                <Chip
+                  key={a}
+                  label={a}
+                  selected={allergies.some((x) => x.toLowerCase() === a.toLowerCase())}
+                  onPress={() => toggle(a)}
+                />
+              ),
+            )}
+          </HStack>
+        </VStack>
+        <TextField
           label="Other allergies"
           placeholder="Type and press Add, separate with commas"
           value={allergyText}
           onChangeText={setAllergyText}
           onSubmitEditing={addTyped}
           hint="Each medicine is checked against these names and their drug classes."
+          accessory={allergyText.trim() ? <Button title="Add" kind="secondary" onPress={addTyped} /> : undefined}
         />
-        {allergyText.trim() ? (
-          <View style={{ alignItems: 'flex-start' }}>
-            <Button title="Add" kind="secondary" compact onPress={addTyped} />
-          </View>
-        ) : null}
-      </View>
-      <Field label="Notes (optional)" placeholder="Pharmacy, doctor, conditions…" value={notes} onChangeText={setNotes} multiline />
+        <TextField label="Notes (optional)" placeholder="Pharmacy, doctor, conditions…" value={notes} onChangeText={setNotes} multiline />
+      </Card>
       <Button title={submitLabel} onPress={submit} />
-    </View>
+    </VStack>
   );
 }

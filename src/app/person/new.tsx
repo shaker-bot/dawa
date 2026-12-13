@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 
 import { useCare } from '@/store/care';
-import { Screen } from '@/ui/components';
+import { Screen } from '@/ui/kit';
 import { PersonForm } from '@/ui/person-form';
 
 export default function NewPersonScreen() {

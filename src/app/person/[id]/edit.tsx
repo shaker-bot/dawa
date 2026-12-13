@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 
 import { useCare } from '@/store/care';
-import { Button, confirm, Screen, T } from '@/ui/components';
+import { Button, confirm, Screen, Text } from '@/ui/kit';
 import { PersonForm } from '@/ui/person-form';
 
 export default function EditPersonScreen() {
@@ -13,7 +13,9 @@ export default function EditPersonScreen() {
   if (!person) {
     return (
       <Screen>
-        <T variant="muted">This person was removed.</T>
+        <Text variant="body" tone="secondary">
+          This person was removed.
+        </Text>
       </Screen>
     );
   }

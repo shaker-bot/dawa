@@ -1,16 +1,28 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useMemo } from 'react';
-import { View } from 'react-native';
 
 import { daysOfSupply, describeSchedule, needsRefill, shortName } from '@/lib/schedule';
 import { useCare } from '@/store/care';
 import { useSafetyCheck } from '@/store/drugs';
-import { Badge, Button, Card, Chip, Divider, EmptyState, Loading, Monogram, Notice, Row, Screen, SectionTitle, T } from '@/ui/components';
 import { Disclaimer, FindingCard } from '@/ui/drug-info';
-import { space, useColors } from '@/ui/theme';
+import {
+  Avatar,
+  Badge,
+  Button,
+  Chip,
+  EmptyState,
+  HStack,
+  ListGroup,
+  ListItem,
+  Loading,
+  Notice,
+  PageHeader,
+  Screen,
+  Section,
+  Text,
+} from '@/ui/kit';
 
 export default function PersonScreen() {
-  const c = useColors();
   const { id } = useLocalSearchParams<{ id: string }>();
   const person = useCare((s) => s.people.find((p) => p.id === id));
   const allMeds = useCare((s) => s.meds);
@@ -22,109 +34,79 @@ export default function PersonScreen() {
   if (!person) {
     return (
       <Screen>
-        <T variant="muted">This person was removed.</T>
+        <Text variant="body" tone="secondary">
+          This person was removed.
+        </Text>
       </Screen>
     );
   }
 
   const important = findings.filter((f) => f.strength === 'avoid' || f.strength === 'caution');
+  const addMedicine = () => router.push({ pathname: '/med/add', params: { personId: person.id } });
 
   return (
     <Screen>
       <Stack.Screen
         options={{
           title: person.name,
-          headerRight: () => (
-            <Button title="Edit" kind="ghost" compact onPress={() => router.push(`/person/${person.id}/edit`)} />
-          ),
+          headerRight: () => <Button title="Edit" kind="ghost" size="sm" onPress={() => router.push(`/person/${person.id}/edit`)} />,
         }}
       />
 
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
-        <Monogram name={person.name} color={person.color} size={52} />
-        <View style={{ flex: 1, gap: 2 }}>
-          <T variant="label">{`${active.length} active ${active.length === 1 ? 'medicine' : 'medicines'}`}</T>
-          <T variant="title" accessibilityRole="header">
-            {person.name}
-          </T>
-        </View>
-      </View>
+      <PageHeader
+        leading={<Avatar name={person.name} color={person.color} size="lg" />}
+        eyebrow={`${active.length} active ${active.length === 1 ? 'medicine' : 'medicines'}`}
+        title={person.name}
+      />
 
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, alignItems: 'center' }}>
-        <T variant="small" style={{ fontWeight: '600' }}>
-          Allergies:
-        </T>
+      <HStack gap="sm" wrap>
+        <Text variant="label" tone="default">
+          Allergies
+        </Text>
         {person.allergies.length ? (
           person.allergies.map((a) => <Chip key={a} label={a} icon="alert-circle-outline" />)
         ) : (
-          <T variant="small">None recorded</T>
+          <Text variant="bodySmall">None recorded</Text>
         )}
-      </View>
+      </HStack>
 
-      <SectionTitle
-        action={
-          <Button
-            title="Add"
-            icon="add"
-            kind="ghost"
-            compact
-            onPress={() => router.push({ pathname: '/med/add', params: { personId: person.id } })}
+      <Section title="Medicines" action={<Button title="Add" icon="add" kind="tonal" size="sm" onPress={addMedicine} />}>
+        {active.length === 0 ? (
+          <EmptyState
+            icon="medkit-outline"
+            title={`No medicines for ${person.name} yet`}
+            body="Include over-the-counter medicines and supplements too: they are a common source of interactions."
+            action={<Button title="Add a medicine" icon="add" onPress={addMedicine} />}
           />
-        }>
-        Medicines
-      </SectionTitle>
-      {active.length === 0 ? (
-        <EmptyState
-          icon="medkit-outline"
-          title={`No medicines for ${person.name} yet`}
-          body="Include over-the-counter medicines and supplements too: they are a common source of interactions."
-          action={
-            <Button
-              title="Add a medicine"
-              icon="add"
-              onPress={() => router.push({ pathname: '/med/add', params: { personId: person.id } })}
-            />
-          }
-        />
-      ) : (
-        <Card style={{ gap: 0, paddingVertical: space.sm }}>
-          {active.map((m, i) => {
-            const days = daysOfSupply(m);
-            return (
-              <View key={m.id}>
-                {i > 0 ? <Divider /> : null}
-                <Row
+        ) : (
+          <ListGroup>
+            {active.map((m) => {
+              const days = daysOfSupply(m);
+              return (
+                <ListItem
+                  key={m.id}
                   title={shortName(m.name)}
                   subtitle={`${m.doseAmount} · ${describeSchedule(m.schedule)}${days !== undefined ? ` · ${days} days left` : ''}`}
-                  right={
-                    needsRefill(m) ? <Badge label="Refill" color={c.warning} background={c.warningSoft} /> : undefined
-                  }
+                  trailing={needsRefill(m) ? <Badge label="Refill" tone="warning" icon="cube-outline" /> : undefined}
                   onPress={() => router.push(`/med/${m.id}`)}
                 />
-              </View>
-            );
-          })}
-        </Card>
-      )}
+              );
+            })}
+          </ListGroup>
+        )}
+      </Section>
 
       {active.length > 0 ? (
-        <>
-          <SectionTitle
-            action={
-              findings.length > 0 ? (
-                <Button
-                  title="See all"
-                  kind="ghost"
-                  compact
-                  onPress={() => router.push(`/person/${person.id}/safety`)}
-                />
-              ) : undefined
-            }>
-            Safety check
-          </SectionTitle>
+        <Section
+          title="Safety check"
+          action={
+            findings.length > 0 ? (
+              <Button title="See all" kind="ghost" size="sm" onPress={() => router.push(`/person/${person.id}/safety`)} />
+            ) : undefined
+          }>
           {pending.length > 0 ? <Loading label={`Looking up ${pending.length} medicine(s) in FDA labels…`} /> : null}
           {pending.length === 0 && important.length === 0 ? (
-            <Notice tone="ok" icon="shield-checkmark-outline" title="Nothing flagged in the labels">
+            <Notice tone="success" icon="shield-checkmark-outline" title="Nothing flagged in the labels">
               {active.length === 1
                 ? 'Add their other medicines, including over-the-counter ones, to check them together.'
                 : findings.length > 0
@@ -143,28 +125,28 @@ export default function PersonScreen() {
             />
           ) : null}
           <Disclaimer />
-        </>
+        </Section>
       ) : null}
 
       {stopped.length > 0 ? (
-        <>
-          <SectionTitle>Stopped</SectionTitle>
-          <Card style={{ gap: 0, paddingVertical: space.sm }}>
-            {stopped.map((m, i) => (
-              <View key={m.id}>
-                {i > 0 ? <Divider /> : null}
-                <Row title={shortName(m.name)} subtitle="Not checked for interactions" onPress={() => router.push(`/med/${m.id}`)} />
-              </View>
+        <Section title="Stopped">
+          <ListGroup>
+            {stopped.map((m) => (
+              <ListItem
+                key={m.id}
+                title={shortName(m.name)}
+                subtitle="Not checked for interactions"
+                onPress={() => router.push(`/med/${m.id}`)}
+              />
             ))}
-          </Card>
-        </>
+          </ListGroup>
+        </Section>
       ) : null}
 
       {person.notes ? (
-        <>
-          <SectionTitle>Notes</SectionTitle>
-          <T variant="body">{person.notes}</T>
-        </>
+        <Section title="Notes">
+          <Text variant="body">{person.notes}</Text>
+        </Section>
       ) : null}
     </Screen>
   );

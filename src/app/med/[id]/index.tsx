@@ -1,14 +1,28 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { View } from 'react-native';
 
 import { daysOfSupply, describeSchedule, formatWhen, needsRefill, shortName } from '@/lib/schedule';
 import { useCare } from '@/store/care';
 import { useDrugProfile, useSafetyCheck } from '@/store/drugs';
-import { Button, Card, confirm, Divider, Field, Loading, Notice, Row, Screen, SectionTitle, T } from '@/ui/components';
 import { Disclaimer, FindingCard, SideEffects } from '@/ui/drug-info';
 import { ExplainPane, type ExplainTarget } from '@/ui/explain-pane';
-import { space } from '@/ui/theme';
+import {
+  Button,
+  Card,
+  confirm,
+  HStack,
+  Icon,
+  ListGroup,
+  ListItem,
+  Loading,
+  Notice,
+  PageHeader,
+  Screen,
+  Section,
+  Text,
+  TextField,
+  VStack,
+} from '@/ui/kit';
 
 function SupplyCard({ medId }: { medId: string }) {
   const med = useCare((s) => s.meds.find((m) => m.id === medId))!;
@@ -18,33 +32,31 @@ function SupplyCard({ medId }: { medId: string }) {
   const days = daysOfSupply(med);
   return (
     <Card>
-      <T variant="label">Supply</T>
-      <T variant="body">{`${med.supply.onHand} on hand${days !== undefined ? ` · about ${days} days` : ''}`}</T>
+      <Text variant="label">Supply</Text>
+      <Text variant="heading">{`${med.supply.onHand} on hand${days !== undefined ? ` · about ${days} days` : ''}`}</Text>
       {needsRefill(med) ? (
         <Notice tone="warning" icon="cube-outline">
           Time to refill.
         </Notice>
       ) : null}
-      <View style={{ flexDirection: 'row', gap: space.sm, alignItems: 'flex-end' }}>
-        <View style={{ flex: 1 }}>
-          <Field
-            label="Add after a refill"
-            placeholder="e.g. 30"
-            keyboardType="number-pad"
-            value={adding}
-            onChangeText={setAdding}
+      <TextField
+        label="Add after a refill"
+        placeholder="e.g. 30"
+        keyboardType="number-pad"
+        value={adding}
+        onChangeText={setAdding}
+        accessory={
+          <Button
+            title="Add"
+            kind="secondary"
+            disabled={!(Number(adding) > 0)}
+            onPress={() => {
+              restock(med.id, Number(adding));
+              setAdding('');
+            }}
           />
-        </View>
-        <Button
-          title="Add"
-          kind="secondary"
-          disabled={!(Number(adding) > 0)}
-          onPress={() => {
-            restock(med.id, Number(adding));
-            setAdding('');
-          }}
-        />
-      </View>
+        }
+      />
     </Card>
   );
 }
@@ -73,7 +85,9 @@ export default function MedicineScreen() {
   if (!med) {
     return (
       <Screen>
-        <T variant="muted">This medicine was removed.</T>
+        <Text variant="body" tone="secondary">
+          This medicine was removed.
+        </Text>
       </Screen>
     );
   }
@@ -87,26 +101,25 @@ export default function MedicineScreen() {
         <Stack.Screen
           options={{
             title: shortName(med.name),
-            headerRight: () => (
-              <Button title="Edit" kind="ghost" compact onPress={() => router.push(`/med/${med.id}/edit`)} />
-            ),
+            headerRight: () => <Button title="Edit" kind="ghost" size="sm" onPress={() => router.push(`/med/${med.id}/edit`)} />,
           }}
         />
 
-        <View style={{ gap: 4 }}>
-          <T variant="label">{person ? `For ${person.name}` : ''}</T>
-          <T variant="title">{shortName(med.name)}</T>
-          {shortName(med.name) !== med.name ? <T variant="small">{med.name}</T> : null}
-          <View style={{ alignItems: 'flex-start', marginTop: space.sm }}>
-            <Button
-              title="Learn about this medicine"
-              kind="secondary"
-              compact
-              icon="book-outline"
-              onPress={() => setExplain({ kind: 'drug', medId: med.id })}
-            />
-          </View>
-        </View>
+        <VStack gap="md">
+          <PageHeader
+            eyebrow={person ? `For ${person.name}` : undefined}
+            title={shortName(med.name)}
+            subtitle={shortName(med.name) !== med.name ? med.name : undefined}
+          />
+          <Button
+            title="Learn about this medicine"
+            kind="tonal"
+            size="sm"
+            icon="book-outline"
+            self="start"
+            onPress={() => setExplain({ kind: 'drug', medId: med.id })}
+          />
+        </VStack>
 
         {!med.active ? (
           <Notice tone="info" icon="pause-circle-outline" title="Stopped">
@@ -115,19 +128,23 @@ export default function MedicineScreen() {
         ) : null}
 
         <Card>
-          <T variant="label">Dose</T>
-          <T variant="body">{[med.doseAmount, med.instructions].filter(Boolean).join(' · ')}</T>
-          <T variant="muted">{describeSchedule(med.schedule)}</T>
+          <Text variant="label">Dose</Text>
+          <Text variant="heading">{[med.doseAmount, med.instructions].filter(Boolean).join(' · ')}</Text>
+          <HStack gap="sm">
+            <Icon name="time-outline" size="sm" />
+            <Text variant="body" tone="secondary" grow>
+              {describeSchedule(med.schedule)}
+            </Text>
+          </HStack>
         </Card>
 
         <SupplyCard medId={med.id} />
 
         {med.active ? (
-          <>
-            <SectionTitle>Interactions</SectionTitle>
+          <Section title="Interactions">
             {pending.length > 0 ? <Loading label="Checking against the other medicines…" /> : null}
             {pending.length === 0 && mine.length === 0 ? (
-              <Notice tone="ok" icon="shield-checkmark-outline">
+              <Notice tone="success" icon="shield-checkmark-outline">
                 {otherActive === 0
                   ? `This is ${person?.name ?? 'their'}'s only medicine. Add the others to check them together.`
                   : `Nothing found between this and ${person?.name ?? 'their'}'s ${otherActive} other medicine(s).`}
@@ -136,40 +153,50 @@ export default function MedicineScreen() {
             {mine.map((f) => (
               <FindingCard key={f.id} finding={f} onExplain={() => setExplain({ kind: 'finding', findingId: f.id })} />
             ))}
-          </>
+          </Section>
         ) : null}
 
-        <SectionTitle>Side effects and warnings</SectionTitle>
-        {profile ? <SideEffects profile={profile} /> : null}
-        {loading && !profile ? <Loading label="Loading the FDA label…" /> : null}
-        {error ? (
-          <Notice tone="warning" icon="cloud-offline-outline" title="Drug information is incomplete">
-            <T variant="body">{error}</T>
-            <View style={{ alignItems: 'flex-start' }}>
-              <Button title="Try again" kind="ghost" compact onPress={refresh} />
-            </View>
-          </Notice>
-        ) : null}
-        <Disclaimer />
+        <Section title="Side effects and warnings">
+          {profile ? <SideEffects profile={profile} /> : null}
+          {loading && !profile ? <Loading label="Loading the FDA label…" /> : null}
+          {error ? (
+            <Notice
+              tone="warning"
+              icon="cloud-offline-outline"
+              title="Drug information is incomplete"
+              action={<Button title="Try again" kind="ghost" size="sm" onPress={refresh} />}>
+              <Text variant="body">{error}</Text>
+            </Notice>
+          ) : null}
+          <Disclaimer />
+        </Section>
 
-        <SectionTitle>Recent doses</SectionTitle>
-        {history.length === 0 ? (
-          <T variant="muted">None recorded yet.</T>
-        ) : (
-          <Card style={{ gap: 0, paddingVertical: space.sm }}>
-            {history.map((l, i) => (
-              <View key={l.id}>
-                {i > 0 ? <Divider /> : null}
-                <Row
-                  title={<T variant="body">{`${l.status === 'given' ? 'Given' : 'Skipped'} · ${formatWhen(l.at)}`}</T>}
+        <Section title="Recent doses">
+          {history.length === 0 ? (
+            <Text variant="body" tone="secondary">
+              None recorded yet.
+            </Text>
+          ) : (
+            <ListGroup>
+              {history.map((l) => (
+                <ListItem
+                  key={l.id}
+                  leading={
+                    <Icon
+                      name={l.status === 'given' ? 'checkmark-circle' : 'remove-circle-outline'}
+                      size="lg"
+                      tone={l.status === 'given' ? 'success' : 'tertiary'}
+                    />
+                  }
+                  title={<Text variant="body">{`${l.status === 'given' ? 'Given' : 'Skipped'} · ${formatWhen(l.at)}`}</Text>}
                   subtitle={`by ${l.by}`}
                 />
-              </View>
-            ))}
-          </Card>
-        )}
+              ))}
+            </ListGroup>
+          )}
+        </Section>
 
-        <View style={{ gap: space.sm }}>
+        <VStack gap="sm">
           <Button
             title={med.active ? 'Stop this medicine' : 'Start again'}
             kind="secondary"
@@ -189,7 +216,7 @@ export default function MedicineScreen() {
               }
             }}
           />
-        </View>
+        </VStack>
       </Screen>
       <ExplainPane target={explain} onClose={() => setExplain(null)} meds={personMeds} findings={findings} />
     </>

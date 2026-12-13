@@ -12,7 +12,7 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#0B6E69",
+        "backgroundColor": "#167A6E",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
@@ -23,15 +23,15 @@
       "output": "single",
       "favicon": "./assets/images/favicon.png",
       "name": "Dawa",
-      "themeColor": "#0B6E69",
-      "backgroundColor": "#F5F6F8"
+      "themeColor": "#FAF6F0",
+      "backgroundColor": "#FAF6F0"
     },
     "plugins": [
       "expo-router",
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#0B6E69",
+          "backgroundColor": "#167A6E",
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 96
         }
@@ -39,7 +39,7 @@
       [
         "expo-notifications",
         {
-          "color": "#0B6E69"
+          "color": "#167A6E"
         }
       ],
       "expo-web-browser",

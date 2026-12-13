@@ -1,12 +1,10 @@
 import { useState } from 'react';
-import { View } from 'react-native';
 
 import type { Medication, Schedule, Supply } from '@/lib/model';
 import { parseDoseUnits } from '@/lib/schedule';
 
-import { Button, Field, SectionTitle, T } from './components';
+import { Button, Card, HStack, Section, Text, TextField, VStack } from './kit';
 import { ScheduleEditor, scheduleError } from './schedule-editor';
-import { space } from './theme';
 
 export interface MedFormValue {
   doseAmount: string;
@@ -70,44 +68,53 @@ export function MedForm({
   };
 
   return (
-    <View style={{ gap: space.lg }}>
-      <Field
-        label="Dose"
-        hint="How much is given each time, as written on the bottle."
-        value={doseAmount}
-        onChangeText={setDoseAmount}
-        error={errors.dose}
-      />
-      <Field
-        label="Instructions (optional)"
-        placeholder="e.g. with food, at bedtime"
-        value={instructions}
-        onChangeText={setInstructions}
-      />
+    <VStack gap="lg">
+      <Card gap="lg">
+        <TextField
+          label="Dose"
+          hint="How much is given each time, as written on the bottle."
+          value={doseAmount}
+          onChangeText={setDoseAmount}
+          error={errors.dose}
+        />
+        <TextField
+          label="Instructions (optional)"
+          placeholder="e.g. with food, at bedtime"
+          value={instructions}
+          onChangeText={setInstructions}
+        />
+      </Card>
 
-      <SectionTitle>When</SectionTitle>
-      <ScheduleEditor value={schedule} onChange={setSchedule} />
-      {errors.schedule ? <T variant="small">{errors.schedule}</T> : null}
+      <Section title="When">
+        <Card>
+          <ScheduleEditor value={schedule} onChange={setSchedule} />
+          {errors.schedule ? (
+            <Text variant="bodySmall" tone="danger">
+              {errors.schedule}
+            </Text>
+          ) : null}
+        </Card>
+      </Section>
 
-      <SectionTitle>Supply (optional)</SectionTitle>
-      <View style={{ flexDirection: 'row', gap: space.md }}>
-        <View style={{ flex: 1 }}>
-          <Field
-            label="On hand"
-            placeholder="e.g. 30"
-            keyboardType="number-pad"
-            value={onHand}
-            onChangeText={setOnHand}
-            error={errors.supply}
-          />
-        </View>
-        <View style={{ flex: 1 }}>
-          <Field label="Warn when days left" keyboardType="number-pad" value={warnDays} onChangeText={setWarnDays} />
-        </View>
-      </View>
-      <T variant="small">Dawa counts down the supply each time a dose is marked as given.</T>
+      <Section title="Supply (optional)">
+        <Card>
+          <HStack gap="md" align="start">
+            <TextField
+              grow
+              label="On hand"
+              placeholder="e.g. 30"
+              keyboardType="number-pad"
+              value={onHand}
+              onChangeText={setOnHand}
+              error={errors.supply}
+            />
+            <TextField grow label="Warn when days left" keyboardType="number-pad" value={warnDays} onChangeText={setWarnDays} />
+          </HStack>
+          <Text variant="bodySmall">Dawa counts down the supply each time a dose is marked as given.</Text>
+        </Card>
+      </Section>
 
       <Button title={submitLabel} onPress={submit} />
-    </View>
+    </VStack>
   );
 }

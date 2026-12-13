@@ -1,19 +1,17 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { View } from 'react-native';
 
 import type { Strength } from '@/lib/drugs/interactions';
 import { useCare } from '@/store/care';
 import { useSafetyCheck } from '@/store/drugs';
-import { Badge, Card, Loading, Notice, Screen, SectionTitle, T } from '@/ui/components';
 import { Disclaimer, FindingCard } from '@/ui/drug-info';
 import { ExplainPane, type ExplainTarget } from '@/ui/explain-pane';
-import { space, strengthStyle, useColors } from '@/ui/theme';
+import { Badge, Card, Loading, Notice, Screen, Section, Text, VStack } from '@/ui/kit';
+import { strengthStyle } from '@/ui/theme';
 
 const LEVELS: Strength[] = ['avoid', 'caution', 'mentioned', 'no-effect'];
 
 export default function SafetyScreen() {
-  const c = useColors();
   const { id } = useLocalSearchParams<{ id: string }>();
   const person = useCare((s) => s.people.find((p) => p.id === id));
   const allMeds = useCare((s) => s.meds);
@@ -27,7 +25,7 @@ export default function SafetyScreen() {
         <Stack.Screen options={{ title: person ? `Safety check: ${person.name}` : 'Safety check' }} />
         {pending.length > 0 ? <Loading label={`Looking up ${pending.length} medicine(s)…`} /> : null}
         {pending.length === 0 && findings.length === 0 ? (
-          <Notice tone="ok" icon="shield-checkmark-outline" title="Nothing found">
+          <Notice tone="success" icon="shield-checkmark-outline" title="Nothing found">
             None of these medicines&apos; FDA labels mention the others, and no ingredients or allergies overlap.
           </Notice>
         ) : null}
@@ -36,8 +34,7 @@ export default function SafetyScreen() {
           const group = findings.filter((f) => f.strength === level);
           if (group.length === 0) return null;
           return (
-            <View key={level} style={{ gap: space.md }}>
-              <SectionTitle>{`${strengthStyle(level, c).label} (${group.length})`}</SectionTitle>
+            <Section key={level} title={`${strengthStyle(level).label} (${group.length})`}>
               {group.map((f) => (
                 <FindingCard
                   key={f.id}
@@ -46,22 +43,23 @@ export default function SafetyScreen() {
                   onExplain={() => setExplain({ kind: 'finding', findingId: f.id })}
                 />
               ))}
-            </View>
+            </Section>
           );
         })}
 
-        <SectionTitle>What the levels mean</SectionTitle>
-        <Card>
-          {LEVELS.map((level) => {
-            const s = strengthStyle(level, c);
-            return (
-              <View key={level} style={{ gap: 4 }}>
-                <Badge label={s.label} color={s.color} background={s.background} />
-                <T variant="small">{s.explanation}</T>
-              </View>
-            );
-          })}
-        </Card>
+        <Section title="What the levels mean">
+          <Card variant="flat" gap="lg">
+            {LEVELS.map((level) => {
+              const s = strengthStyle(level);
+              return (
+                <VStack key={level} gap="xs">
+                  <Badge label={s.label} tone={s.tone} />
+                  <Text variant="bodySmall">{s.explanation}</Text>
+                </VStack>
+              );
+            })}
+          </Card>
+        </Section>
         <Disclaimer />
       </Screen>
       <ExplainPane target={explain} onClose={() => setExplain(null)} meds={meds} findings={findings} />
