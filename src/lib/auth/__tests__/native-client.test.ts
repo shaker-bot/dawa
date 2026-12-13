@@ -183,7 +183,7 @@ describe('native AuthKit client (against the WorkOS emulator)', () => {
     expect(mockSecure.has('dawa.auth.refreshToken')).toBe(true);
   });
 
-  it('asks for credentials again after a sign-out, so someone else can sign in', async () => {
+  it('asks for credentials on every sign-in, so the last account cannot sign itself back in', async () => {
     const seen = signInAs('sam@example.com');
     const client = createAuthClient(config);
     await client.signIn('sign-in');
@@ -192,7 +192,7 @@ describe('native AuthKit client (against the WorkOS emulator)', () => {
 
     signInAs('alex@example.com', seen);
     expect(await client.signIn('sign-in')).toMatchObject({ email: 'alex@example.com' });
-    expect(new URL(seen[0]).searchParams.get('max_age')).toBeNull();
+    expect(new URL(seen[0]).searchParams.get('max_age')).toBe('0');
     expect(new URL(seen[1]).searchParams.get('max_age')).toBe('0');
   });
 

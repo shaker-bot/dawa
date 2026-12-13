@@ -133,6 +133,16 @@ export function authorizeUrl(opts: {
   return url.toString();
 }
 
+/**
+ * AuthKit skips its form when the browser still has a session. `max_age=0` makes it ask for
+ * credentials again. The web SDK builds the address itself and has no option for this.
+ */
+export function requireFreshSignIn(authorizationUrl: string): string {
+  const url = new URL(authorizationUrl);
+  url.searchParams.set('max_age', '0');
+  return url.toString();
+}
+
 export function logoutUrl(apiUrl: URL, sessionId: string, returnTo?: string): string {
   const url = endpoint(apiUrl, '/user_management/sessions/logout');
   url.searchParams.set('session_id', sessionId);

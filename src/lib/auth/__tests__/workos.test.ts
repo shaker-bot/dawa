@@ -11,6 +11,7 @@ import {
   isExpiring,
   logoutUrl,
   makeCodeChallenge,
+  requireFreshSignIn,
   parseRedirect,
   readClaims,
   refreshSession,
@@ -71,6 +72,13 @@ describe('URLs', () => {
       screen_hint: 'sign-up',
       max_age: '0',
     });
+  });
+
+  it('adds max_age=0 to an address the web SDK already built', () => {
+    const fresh = new URL(requireFreshSignIn('https://api.workos.com/user_management/authorize?client_id=client_1&state=s1'));
+    expect(fresh.searchParams.get('max_age')).toBe('0');
+    expect(fresh.searchParams.get('client_id')).toBe('client_1');
+    expect(fresh.searchParams.get('state')).toBe('s1');
   });
 
   it('builds the sign-out URL for a session', () => {

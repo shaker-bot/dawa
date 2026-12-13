@@ -34,7 +34,6 @@ const KEYS = {
 } as const;
 /** In AsyncStorage, which (unlike the iOS Keychain) is wiped when the app is uninstalled. */
 const INSTALLED_FLAG = 'dawa-auth-installed';
-const SIGNED_OUT_FLAG = 'dawa-auth-signed-out';
 
 const secureOptions: SecureStore.SecureStoreOptions = { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK };
 
@@ -115,8 +114,8 @@ export function createAuthClient(config: AuthConfig): AuthClient {
     async signIn(screen: ScreenHint) {
       const codeVerifier = makeCodeVerifier(Crypto.getRandomBytes);
       const state = base64UrlEncode(Crypto.getRandomBytes(16));
-      // After a sign-out on this device, ask for credentials again so someone else can sign in.
-      const askAgain = (await AsyncStorage.getItem(SIGNED_OUT_FLAG)) === '1';
+      // Always ask for credentials. Without max_age, AuthKit's browser session signs the last
+      // account back in and never shows the form.
       const url = authorizeUrl({
         apiUrl: config.apiUrl,
         clientId: config.clientId,
@@ -124,7 +123,7 @@ export function createAuthClient(config: AuthConfig): AuthClient {
         codeChallenge: await makeCodeChallenge(codeVerifier, sha256),
         state,
         screenHint: screen,
-        maxAge: askAgain ? 0 : undefined,
+        maxAge: 0,
       });
 
       const result = await WebBrowser.openAuthSessionAsync(url, NATIVE_REDIRECT_URI, {
@@ -136,13 +135,11 @@ export function createAuthClient(config: AuthConfig): AuthClient {
       const { code } = parseRedirect(result.url, state);
       const session = await exchangeCode({ apiUrl: config.apiUrl, clientId: config.clientId, code, codeVerifier });
       await save(session);
-      await AsyncStorage.removeItem(SIGNED_OUT_FLAG);
       return session.user;
     },
 
     async signOut({ endSession = true } = {}) {
       const account = await forget();
-      await AsyncStorage.setItem(SIGNED_OUT_FLAG, '1');
       // Ends the session at WorkOS too. Best effort: the device has already forgotten it.
       if (endSession && account?.sessionId) {
         fetch(logoutUrl(config.apiUrl, account.sessionId)).catch(() => undefined);

@@ -105,7 +105,7 @@ export function StudiesAsk({
             self="start"
             onPress={() => void ask()}
           />
-          {loading ? <Text variant="bodySmall">Looking through published studies. This can take a minute.</Text> : null}
+          {loading ? <Text variant="bodySmall">Looking through published studies. This can take a little while.</Text> : null}
           {error ? (
             <Notice tone="warning" icon="cloud-offline-outline" title="No summary">
               {error}
