@@ -6,5 +6,10 @@
   "framework": null,
   "rewrites": [
     { "source": "/((?!api/).*)", "destination": "/" }
-  ]
+  ],
+  "functions": {
+    "api/studies.ts": {
+      "maxDuration": 60
+    }
+  }
 }

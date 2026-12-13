@@ -215,7 +215,8 @@ export default function SettingsScreen() {
           <Text variant="body">
             Medicine names come from RxNorm (US National Library of Medicine). Side effects, warnings and interaction text
             come from FDA drug labels via openFDA, and drug classes from RxClass. Labels are matched to each medicine
-            automatically and cached on this device for 30 days.
+            automatically and cached on this device for 30 days. A published-study summary, when you ask for one, is
+            written by Grok from PubMed, Cochrane, ClinicalTrials.gov and FDA pages.
           </Text>
           <Disclaimer />
           <HStack gap="xs" wrap>
@@ -240,6 +241,10 @@ export default function SettingsScreen() {
               : signedIn
                 ? 'People, medicines and dose history are stored only on this device, kept apart for each account. Signing in sends your email to WorkOS, which runs Dawa accounts. Medicine names are looked up in the public drug databases above.'
                 : 'Everything is stored only on this device. Nothing is sent anywhere except medicine names, which are looked up in the public drug databases above.'}
+          </Text>
+          <Text variant="bodySmall">
+            If you ask about published studies, the medicine name and your question are sent to Grok. A person&apos;s name,
+            doses and allergies are not.
           </Text>
           {authStatus === 'disabled' && __DEV__ ? (
             <Text variant="bodySmall">Accounts are off in this build. Set EXPO_PUBLIC_WORKOS_CLIENT_ID to turn on sign-in.</Text>

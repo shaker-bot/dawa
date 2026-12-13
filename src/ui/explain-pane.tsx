@@ -37,6 +37,7 @@ import {
   VStack,
 } from './kit';
 import { easeCss, FadeIn } from './motion';
+import { COMBINATION_STUDY_PROMPTS, DRUG_STUDY_PROMPTS, StudiesAsk } from './studies-ask';
 import { layout, motion, radius, size, space, strengthStyle, useColors } from './theme';
 
 /** What the pane is showing: one medicine, or one interaction finding. */
@@ -247,6 +248,13 @@ function DrugView({
         ) : null}
       </Section>
 
+      <StudiesAsk
+        drug={shortName(med.name)}
+        ingredients={(profile?.ingredients ?? []).map((ingredient) => ingredient.name)}
+        classes={profile?.classes ?? []}
+        prompts={DRUG_STUDY_PROMPTS}
+      />
+
       {mine.length > 0 ? (
         <Section title="Interactions explained">
           <ListGroup>
@@ -347,6 +355,15 @@ function FindingView({
           <BulletList items={x.questions} />
         </Section>
       ) : null}
+
+      <StudiesAsk
+        drug={finding.medIds.map((id) => names[id] ?? 'a medicine').join(' and ')}
+        ingredients={[
+          ...new Set(finding.medIds.flatMap((id) => profiles[id]?.ingredients.map((ingredient) => ingredient.name) ?? [])),
+        ]}
+        classes={[...new Set(finding.medIds.flatMap((id) => profiles[id]?.classes ?? []))].slice(0, 6)}
+        prompts={COMBINATION_STUDY_PROMPTS}
+      />
 
       <Section title="Read about each medicine">
         <HStack gap="sm" wrap>

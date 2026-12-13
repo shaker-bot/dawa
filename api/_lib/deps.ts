@@ -11,7 +11,16 @@
 import { Pool } from 'pg';
 
 import { type CareStore, ConfigError, type Deps, type SavedCare } from './handlers';
-import { jwksFetcher, verifyAccessToken } from './token';
+import { jwksFetcher, type TokenClaims, verifyAccessToken } from './token';
+
+/** Verifies AuthKit access tokens when accounts are configured. Undefined when they are not. */
+export function accessTokenVerifier(): ((token: string) => Promise<TokenClaims>) | undefined {
+  const clientId = process.env.EXPO_PUBLIC_WORKOS_CLIENT_ID?.trim();
+  if (!clientId) return undefined;
+  const apiUrl = (process.env.EXPO_PUBLIC_WORKOS_API_URL?.trim() || 'https://api.workos.com').replace(/\/+$/, '');
+  const keys = jwksFetcher(`${apiUrl}/sso/jwks/${encodeURIComponent(clientId)}`);
+  return (token) => verifyAccessToken(token, keys);
+}
 
 function required(name: string): string {
   const value = process.env[name]?.trim();
@@ -67,9 +76,9 @@ let deps: Deps | undefined;
 
 export function defaultDeps(): Deps {
   if (deps) return deps;
-  const clientId = required('EXPO_PUBLIC_WORKOS_CLIENT_ID');
+  const verify = accessTokenVerifier();
+  if (!verify) throw new ConfigError('EXPO_PUBLIC_WORKOS_CLIENT_ID is not set in this deployment\'s environment variables.');
   const apiUrl = (process.env.EXPO_PUBLIC_WORKOS_API_URL?.trim() || 'https://api.workos.com').replace(/\/+$/, '');
-  const keys = jwksFetcher(`${apiUrl}/sso/jwks/${encodeURIComponent(clientId)}`);
   // One connection per function instance; use Neon's pooled connection string.
   // Vercel's Neon integration may add a prefix, such as DAWA_DB_DATABASE_URL.
   const databaseUrl =
@@ -79,7 +88,7 @@ export function defaultDeps(): Deps {
   const pool = new Pool({ connectionString: databaseUrl, max: 1 });
 
   deps = {
-    verify: (token) => verifyAccessToken(token, keys),
+    verify,
     store: postgresStore(pool),
     async deleteUser(userId) {
       const response = await fetch(`${apiUrl}/user_management/users/${encodeURIComponent(userId)}`, {
