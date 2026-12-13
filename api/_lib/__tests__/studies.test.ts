@@ -108,6 +108,7 @@ describe('grokRequest', () => {
   it('searches only study sites, does not store the conversation, and keeps the key out of the body', () => {
     const body = grokRequest(query, 'grok-4.7');
     expect(body.store).toBe(false);
+    expect(body.reasoning).toEqual({ effort: 'low' });
     expect(body).not.toHaveProperty('apiKey');
     expect(JSON.stringify(body)).not.toContain('xai-');
     const tool = (body.tools as { filters: { allowed_domains: string[] } }[])[0];

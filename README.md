@@ -109,7 +109,8 @@ The `EXPO_PUBLIC_` values are built into the app, so anyone can read them. Never
 - With Dawa's API set up, each account's data is also saved on the server and follows it to other devices. Without it, data stays on the device. People and medicines are never sent to WorkOS.
 - Data saved before accounts were turned on moves to the first account that signs in on that device.
 - With no connection, the app stays signed in and keeps working. If WorkOS rejects the session, for example because it was revoked, the app signs out.
-- After signing out on a phone, the next sign-in asks for the password again instead of reusing the browser's WorkOS session.
+- Every sign-in asks for credentials. The app sends `max_age=0`, so AuthKit does not reuse the browser's last session and sign the most recent account back in.
+- How long a session lasts is set in the WorkOS dashboard, not in the app. Open the application and its **Sessions** tab. **Maximum session length** is the hard cap, from the moment of sign-in. **Inactivity timeout** ends a session that has not been refreshed in that time. The app refreshes the access token on its own, so **Access token duration** should stay short and does not sign anyone out by itself. A short automatic sign-out is one of those two session settings. Check the values on that tab: the docs do not publish the defaults.
 
 ## Saving data to the account
 
@@ -183,7 +184,7 @@ This is not covered by a Grok subscription. A subscription (grok.com, or Grok in
 
 Set `XAI_API_KEY` for `npm run api:dev`, and in the Vercel project's environment variables for the deployed site. Do not prefix it with `EXPO_PUBLIC_`. Without the key, the button explains that summaries are not turned on.
 
-When accounts are on, only a signed-in person can ask, and each account can ask eight times an hour on a given server instance. When they are off, anyone who can reach the API can spend the key, and that cap is shared, so turn accounts on before exposing this on a public site. An identical question from the same account is reused for a few hours. The cap does not survive a new instance, which is why the console spend limit matters. A search can take most of a minute. On Vercel the function is allowed 60 seconds; a plan that stops functions at 10 seconds will cut it off.
+When accounts are on, only a signed-in person can ask, and each account can ask eight times an hour on a given server instance. When they are off, anyone who can reach the API can spend the key, and that cap is shared, so turn accounts on before exposing this on a public site. An identical question from the same account is reused for a few hours. The cap does not survive a new instance, which is why the console spend limit matters. The request sets Grok's reasoning effort to low and tells it to open at most four pages. grok-4.7 otherwise reasons at high effort, and that plus a web search runs past the server's 50 second cutoff, which is what produces "The search took too long." On Vercel the function is allowed 60 seconds; a plan that stops functions at 10 seconds will cut it off sooner. The change is in the API, so the deployed site needs a new deploy after it lands.
 
 Code: [`api/studies.ts`](api/studies.ts), [`src/ui/studies-ask.tsx`](src/ui/studies-ask.tsx).
 

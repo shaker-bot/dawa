@@ -1,8 +1,8 @@
 /**
  * POST /api/studies. Asks Grok, with web search, to summarize published studies for one medicine
- * or one combination. Needs XAI_API_KEY on the server. A search can take most of a minute, so the
- * function is allowed longer than the default. Vercel plans that cap functions at 10 seconds will
- * cut the search off; the app then says it took too long.
+ * or one combination. Needs XAI_API_KEY on the server. The request asks Grok to reason briefly
+ * and open only a few pages. The call is stopped at 50 seconds, inside this function's 60 second
+ * allowance. Vercel plans that cap functions at 10 seconds will cut the search off sooner.
  */
 import { accessTokenVerifier } from './_lib/deps';
 import { createStudyAsker, fetchStudySummary, handleStudies, StudyFailure, type StudyDeps } from './_lib/studies';

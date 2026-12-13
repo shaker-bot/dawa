@@ -10,7 +10,7 @@ import { createClient } from '@workos-inc/authkit-js';
 
 import type { AuthConfig } from './config';
 import type { AuthClient } from './types';
-import { AuthError, type AuthUser } from './workos';
+import { AuthError, type AuthUser, requireFreshSignIn } from './workos';
 
 type AuthKit = Awaited<ReturnType<typeof createClient>>;
 type AuthKitUser = NonNullable<ReturnType<AuthKit['getUser']>>;
@@ -59,7 +59,10 @@ export function createAuthClient(config: AuthConfig): AuthClient {
 
     async signIn(screen) {
       const kit = await client();
-      await (screen === 'sign-up' ? kit.signUp() : kit.signIn());
+      // getSignInUrl stores the PKCE verifier, then returns AuthKit's address. The SDK's own
+      // signIn() cannot set max_age, so the last browser session would skip the form.
+      const url = screen === 'sign-up' ? await kit.getSignUpUrl() : await kit.getSignInUrl();
+      window.location.assign(requireFreshSignIn(url));
       // The browser is now on its way to AuthKit's page.
       return new Promise<AuthUser | null>(() => undefined);
     },
