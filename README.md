@@ -5,6 +5,7 @@ A medication tracker for people who look after someone else's medicines: a paren
 - **People and medicines.** Add each person you care for, their allergies, and their medicines. Medicine names are searched in the US National Library of Medicine's RxNorm list, so you pick the exact strength and form. Anything not listed (vitamins, herbal products) can be added as typed.
 - **Today.** Every dose due today, grouped by time, with Given and Skip buttons, an undo, and who gave it. As-needed medicines show when the next dose is allowed.
 - **Side effects.** Each medicine shows its FDA label: the boxed warning, the most common side effects, and the full warnings and adverse reaction sections.
+- **Published studies.** When you ask, Grok searches PubMed, Cochrane, ClinicalTrials.gov and the FDA and summarizes the pages it opened. Nothing is sent until you ask, and a person's name, doses and allergies are not included.
 - **Interactions.** Each person's medicines are checked against each other and against their allergies. A finding shows what the label says, quoted, with a link to the label on DailyMed.
 - **Refills and reminders.** Track pills on hand and get a refill warning. Reminders are sent as phone notifications.
 - **Dark mode.** Follows the device or browser setting by default. You can choose Light or Dark in Settings.
@@ -135,7 +136,7 @@ The website uses the API on its own address, with no setting. The iOS and Androi
 npm run api:dev
 ```
 
-This runs the same functions on `http://localhost:3001`, reading `.env.local`. It needs `DATABASE_URL` (any Postgres, such as a free Neon branch or a local one) and `EXPO_PUBLIC_WORKOS_CLIENT_ID`; `WORKOS_API_KEY` is needed only for deleting accounts. Point the app at it with `EXPO_PUBLIC_API_URL=http://localhost:3001`. With the WorkOS emulator below, use `WORKOS_API_KEY=sk_test_default`.
+This runs the same functions on `http://localhost:3001`, reading `.env.local`. It needs `DATABASE_URL` (any Postgres, such as a free Neon branch or a local one) and `EXPO_PUBLIC_WORKOS_CLIENT_ID`; `WORKOS_API_KEY` is needed only for deleting accounts. Study summaries need `XAI_API_KEY` as well. Point the app at it with `EXPO_PUBLIC_API_URL=http://localhost:3001`. With the WorkOS emulator below, use `WORKOS_API_KEY=sk_test_default`.
 
 ### Trying sign-in without a WorkOS account
 
@@ -174,9 +175,21 @@ This finds what the labels say. It is not a clinical severity rating, and it can
 
 Code: [`src/lib/drugs/`](src/lib/drugs/). Tests run against real labels saved in [`src/lib/drugs/__fixtures__/`](src/lib/drugs/__fixtures__/).
 
+### Published studies, on request
+
+From a medicine or an interaction, a person can ask a question about published studies. Dawa sends that question, plus the medicine's public name, ingredients and classes, to a server function. The function asks Grok (model `grok-4.7`, unless `XAI_MODEL` is set) to search only PubMed, PubMed Central, ClinicalTrials.gov, Cochrane and the FDA, then returns a short summary. A study is shown only when Grok's citation list includes its page. The summary says it is not medical advice.
+
+This is not covered by a Grok subscription. A subscription (grok.com, or Grok inside an X plan) and the xAI API share a sign-in, but the bills are separate: API calls draw prepaid credit in the [xAI console](https://console.x.ai), at the model's token rate, and never from the subscription's usage pool. Create an API key there, buy credit, and set a spend limit.
+
+Set `XAI_API_KEY` for `npm run api:dev`, and in the Vercel project's environment variables for the deployed site. Do not prefix it with `EXPO_PUBLIC_`. Without the key, the button explains that summaries are not turned on.
+
+When accounts are on, only a signed-in person can ask, and each account can ask eight times an hour on a given server instance. When they are off, anyone who can reach the API can spend the key, and that cap is shared, so turn accounts on before exposing this on a public site. An identical question from the same account is reused for a few hours. The cap does not survive a new instance, which is why the console spend limit matters. A search can take most of a minute. On Vercel the function is allowed 60 seconds; a plan that stops functions at 10 seconds will cut it off.
+
+Code: [`api/studies.ts`](api/studies.ts), [`src/ui/studies-ask.tsx`](src/ui/studies-ask.tsx).
+
 ## Data and privacy
 
-Data is stored on the device (AsyncStorage on phones, local storage on the web), separately for each account. With accounts and Dawa's API set up, each account's data is also saved in the project's Postgres database, readable only with that account's sign-in. Deleting the account deletes it there too. WorkOS stores each account's name, email address and sign-in details; people and medicines are never sent to it. The drug lookups send only medicine names and RxNorm IDs to the public APIs above. Settings has an "Erase all data" button, which erases the signed-in account's data, on the server too when it is saved there.
+Data is stored on the device (AsyncStorage on phones, local storage on the web), separately for each account. With accounts and Dawa's API set up, each account's data is also saved in the project's Postgres database, readable only with that account's sign-in. Deleting the account deletes it there too. WorkOS stores each account's name, email address and sign-in details; people and medicines are never sent to it. The drug lookups send only medicine names and RxNorm IDs to the public APIs above. Asking about published studies also sends the medicine name, its ingredients and classes, and the question to xAI. A person's name, doses and allergies are not sent. Dawa tells the API not to store the conversation for later retrieval, and keeps an answer only in the function's memory so the same question can be reused for a few hours. Settings has an "Erase all data" button, which erases the signed-in account's data, on the server too when it is saved there. It does not delete anything already processed by xAI.
 
 ## Project layout
 
@@ -186,7 +199,7 @@ src/lib/drugs/    RxNorm, RxClass and openFDA clients, label parsing, the intera
 src/lib/auth/     WorkOS AuthKit sign-in: PKCE on iOS and Android, authkit-js on the web
 src/lib/          data model, schedules, reminders
 src/store/        app state (zustand, saved to the device per account and synced to the API), sign-in state, the drug information cache
-api/              Vercel functions: per-account data in Postgres, account deletion
+api/              Vercel functions: per-account data in Postgres, account deletion, study summaries
 src/ui/           shared components, theme (light and dark), forms
 scripts/          fetch-fixtures.ts, the WorkOS emulator's test users, the local API server
 ```
