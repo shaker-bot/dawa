@@ -3,8 +3,8 @@ import { StyleSheet, View } from 'react-native';
 
 import { FadeIn } from '../../motion';
 import { useColors } from '../../theme/scheme';
-import { radius, size, space } from '../../theme/tokens';
-import { Icon, type IconName } from '../primitives/Icon';
+import { size, space } from '../../theme/tokens';
+import { Icon } from '../primitives/Icon';
 import { type PressState, PressableBase, webTransformTransition } from '../primitives/PressableBase';
 import { Text } from '../primitives/Text';
 
@@ -17,41 +17,7 @@ export function Chevron({ open, tone = 'secondary' }: { open: boolean; tone?: 's
   );
 }
 
-/**
- * An inline text button that shows or hides content placed elsewhere, such as quoted label text
- * under a finding. Pair it with your own `open` state.
- */
-export function DisclosureButton({
-  open,
-  onToggle,
-  label,
-  openLabel,
-  icon,
-}: {
-  open: boolean;
-  onToggle: () => void;
-  label: string;
-  openLabel?: string;
-  /** Shown instead of the chevron, for buttons that open something rather than expand in place. */
-  icon?: IconName;
-}) {
-  const c = useColors();
-  return (
-    <PressableBase
-      scaleTo={0.97}
-      accessibilityRole="button"
-      accessibilityState={icon ? undefined : { expanded: open }}
-      onPress={onToggle}
-      style={(state: PressState) => [styles.inline, { opacity: state.pressed ? 0.7 : 1 }, state.hovered && { backgroundColor: c.primarySoft }]}>
-      {icon ? <Icon name={icon} size="sm" tone="primary" /> : <Chevron open={open} tone="primary" />}
-      <Text variant="bodySmall" tone="primary" weight="semibold">
-        {open && openLabel ? openLabel : label}
-      </Text>
-    </PressableBase>
-  );
-}
-
-/** A titled row that expands in place to show its content, for long reference text. */
+/** A titled row that expands in place to show its content, for long reference text. Fits in a ListGroup. */
 export function Disclosure({
   title,
   trailing,
@@ -88,21 +54,13 @@ export function Disclosure({
 }
 
 const styles = StyleSheet.create({
-  inline: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.xs + space.xxs,
-    minHeight: size.touchSm,
-    paddingHorizontal: space.sm,
-    marginHorizontal: -space.sm,
-    borderRadius: radius.sm,
-  },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.sm,
     minHeight: size.touch,
     paddingHorizontal: space.lg,
+    paddingVertical: space.sm,
   },
   body: { paddingHorizontal: space.lg, paddingBottom: space.lg, gap: space.sm },
 });

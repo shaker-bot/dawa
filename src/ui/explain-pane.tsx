@@ -1,7 +1,6 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect, useMemo, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import Animated, { css, cubicBezier, useReducedMotion } from 'react-native-reanimated';
+import { Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import Animated, { css, type CSSAnimationProperties, useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { mechanismWording, shortClassName } from '@/lib/drugs/classes';
@@ -21,15 +20,28 @@ import type { Medication } from '@/lib/model';
 import { shortName } from '@/lib/schedule';
 import { useDrugCache } from '@/store/drugs';
 
-import { Badge, Button, Loading, Notice, SectionTitle, T } from './components';
 import { HighlightedExcerpt, openLink } from './drug-info';
-import { FadeIn } from './motion';
-import { family, motion, radius, space, strengthStyle, useColors, wideBreakpoint } from './theme';
+import {
+  Badge,
+  BulletList,
+  Button,
+  HStack,
+  InlineButton,
+  ListGroup,
+  ListItem,
+  Loading,
+  Notice,
+  PageHeader,
+  Section,
+  Text,
+  VStack,
+} from './kit';
+import { easeCss, FadeIn } from './motion';
+import { layout, motion, radius, size, space, strengthStyle, useColors } from './theme';
 
 /** What the pane is showing: one medicine, or one interaction finding. */
 export type ExplainTarget = { kind: 'drug'; medId: string } | { kind: 'finding'; findingId: string };
 
-const ease = cubicBezier(...motion.ease);
 const slideIn = css.keyframes({
   from: { opacity: 0, transform: [{ translateX: 28 }] },
   to: { opacity: 1, transform: [{ translateX: 0 }] },
@@ -76,80 +88,69 @@ function useLabelDetails(profile: DrugProfile | undefined) {
 
 /* Small pieces --------------------------------------------------------------------------------- */
 
-function LinkRow({ source }: { source: Source }) {
-  const c = useColors();
+function SourceList({ sources }: { sources: Source[] }) {
   return (
-    <Pressable
-      accessibilityRole="link"
-      onPress={() => openLink(source.url)}
-      style={({ pressed }) => [styles.sourceRow, { borderColor: c.border, opacity: pressed ? 0.7 : 1 }]}>
-      <View style={{ flex: 1, gap: 2 }}>
-        <Text style={{ color: c.primary, fontFamily: family.sansSemiBold, fontSize: 15 }}>{source.title}</Text>
-        <T variant="small">{source.publisher}</T>
-      </View>
-      <Ionicons name="open-outline" size={16} color={c.muted} />
-    </Pressable>
+    <ListGroup>
+      {sources.map((s) => (
+        <ListItem key={s.url} external title={s.title} subtitle={s.publisher} onPress={() => openLink(s.url)} />
+      ))}
+    </ListGroup>
   );
 }
 
 function ReadingSection({ section }: { section: ExplainSection }) {
-  const c = useColors();
   const [open, setOpen] = useState(false);
   const more = section.text.length > section.lead.length + 20;
   return (
-    <View style={[styles.reading, { borderColor: c.border }]}>
-      <View style={styles.readingHead}>
-        <T variant="heading" style={{ flex: 1 }}>
+    <VStack gap="sm" style={styles.reading}>
+      <HStack gap="sm">
+        <Text variant="heading" grow>
           {section.title}
-        </T>
-        {section.forPatients ? <Badge label="For patients" color={c.primary} background={c.primarySoft} /> : null}
-      </View>
+        </Text>
+        {section.forPatients ? <Badge label="For patients" tone="primary" /> : null}
+      </HStack>
       {open ? (
         <FadeIn>
-          <T variant="body" selectable style={{ fontSize: 15 }}>
+          <Text variant="bodySmall" tone="default" selectable>
             {section.text}
-          </T>
+          </Text>
         </FadeIn>
       ) : (
-        <T variant="body" selectable style={{ fontSize: 15 }}>
+        <Text variant="bodySmall" tone="default" selectable>
           {section.lead}
-        </T>
+        </Text>
       )}
       {more ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityState={{ expanded: open }}
-          onPress={() => setOpen((v) => !v)}
-          style={styles.more}>
-          <Text style={{ color: c.primary, fontFamily: family.sansSemiBold }}>
-            {open ? 'Show less' : 'Read the full section'}
-          </Text>
-        </Pressable>
+        <InlineButton expanded={open} label={open ? 'Show less' : 'Read the full section'} onPress={() => setOpen((v) => !v)} />
       ) : null}
-    </View>
+    </VStack>
   );
 }
 
-function Term({ term, note }: { term: string; note: string }) {
+function Terms({ items }: { items: { term: string; note: string }[] }) {
   return (
-    <View style={{ gap: 2 }}>
-      <T variant="body" style={{ fontWeight: '600' }}>
-        {term}
-      </T>
-      <T variant="body" style={{ fontSize: 15 }}>
-        {note}
-      </T>
-    </View>
+    <VStack gap="md">
+      {items.map(({ term, note }) => (
+        <VStack key={term} gap="xxs">
+          <Text variant="body" weight="semibold">
+            {term}
+          </Text>
+          <Text variant="bodySmall" tone="default">
+            {note}
+          </Text>
+        </VStack>
+      ))}
+    </VStack>
   );
 }
 
 export function NotAdvice() {
   return (
-    <T variant="small">
+    <Text variant="bodySmall">
       Not medical advice. This explains what public FDA and NLM sources say, in general terms. It does not know this
       person&apos;s health, doses or other conditions. Ask a pharmacist or doctor before starting, stopping or combining
       medicines.
-    </T>
+    </Text>
   );
 }
 
@@ -168,7 +169,6 @@ function DrugView({
   names: Record<string, string>;
   go: (t: ExplainTarget) => void;
 }) {
-  const c = useColors();
   const { details, loading, error, retry } = useLabelDetails(profile);
   const mine = findings.filter((f) => f.medIds.includes(med.id));
   const types = useMemo(() => {
@@ -196,90 +196,87 @@ function DrugView({
 
   return (
     <>
-      <View style={{ gap: 4 }}>
-        <T variant="label">About this medicine</T>
-        <T variant="title">{shortName(med.name)}</T>
-        {profile?.ingredients.length ? (
-          <T variant="small">
-            {`Active ingredient${profile.ingredients.length > 1 ? 's' : ''}: ${profile.ingredients.map((i) => i.name).join(', ')}`}
-            {profile.brandNames.length ? ` · Brand: ${profile.brandNames.slice(0, 3).join(', ')}` : ''}
-          </T>
-        ) : null}
-      </View>
+      <PageHeader
+        eyebrow="About this medicine"
+        title={shortName(med.name)}
+        subtitle={
+          profile?.ingredients.length
+            ? `Active ingredient${profile.ingredients.length > 1 ? 's' : ''}: ${profile.ingredients.map((i) => i.name).join(', ')}${
+                profile.brandNames.length ? ` · Brand: ${profile.brandNames.slice(0, 3).join(', ')}` : ''
+              }`
+            : undefined
+        }
+      />
 
       {types.length > 0 ? (
-        <>
-          <SectionTitle>Type of medicine</SectionTitle>
-          <View style={{ gap: space.md }}>
-            {types.map((t) => (
-              <Term key={t.term} {...t} />
-            ))}
-          </View>
-        </>
+        <Section title="Type of medicine">
+          <Terms items={types} />
+        </Section>
       ) : null}
 
-      <SectionTitle>From the FDA label</SectionTitle>
-      {!profile ? <Loading label="Loading drug information…" /> : null}
-      {profile && !profile.label ? (
-        <Notice tone="info" icon="information-circle-outline" title="No FDA label found">
-          Supplements, compounded medicines and some older products have no label in openFDA. MedlinePlus below may
-          still have a page about it.
-        </Notice>
-      ) : null}
-      {loading ? <Loading label="Reading the full label…" /> : null}
-      {error ? (
-        <Notice tone="warning" icon="cloud-offline-outline" title="The full label did not load">
-          <T variant="body">{error}</T>
-          <View style={{ alignItems: 'flex-start' }}>
-            <Button title="Try again" kind="ghost" compact onPress={retry} />
-          </View>
-        </Notice>
-      ) : null}
-      {details ? (
-        <View>
-          {details.sections.length === 0 ? <T variant="muted">This label has no plain sections to show.</T> : null}
-          {details.sections.map((s) => (
-            <ReadingSection key={s.key} section={s} />
-          ))}
-        </View>
-      ) : null}
+      <Section title="From the FDA label">
+        {!profile ? <Loading label="Loading drug information…" /> : null}
+        {profile && !profile.label ? (
+          <Notice tone="info" icon="information-circle-outline" title="No FDA label found">
+            Supplements, compounded medicines and some older products have no label in openFDA. MedlinePlus below may
+            still have a page about it.
+          </Notice>
+        ) : null}
+        {loading ? <Loading label="Reading the full label…" /> : null}
+        {error ? (
+          <Notice
+            tone="warning"
+            icon="cloud-offline-outline"
+            title="The full label did not load"
+            action={<Button title="Try again" kind="ghost" size="sm" onPress={retry} />}>
+            <Text variant="body">{error}</Text>
+          </Notice>
+        ) : null}
+        {details ? (
+          details.sections.length === 0 ? (
+            <Text variant="body" tone="secondary">
+              This label has no plain sections to show.
+            </Text>
+          ) : (
+            <ListGroup>
+              {details.sections.map((s) => (
+                <ReadingSection key={s.key} section={s} />
+              ))}
+            </ListGroup>
+          )
+        ) : null}
+      </Section>
 
       {mine.length > 0 ? (
-        <>
-          <SectionTitle>Interactions explained</SectionTitle>
-          <View>
+        <Section title="Interactions explained">
+          <ListGroup>
             {mine.map((f) => {
-              const s = strengthStyle(f.strength, c);
+              const s = strengthStyle(f.strength);
               const others = f.medIds.filter((id) => id !== med.id).map((id) => names[id] ?? '');
               return (
-                <Pressable
+                <ListItem
                   key={f.id}
-                  accessibilityRole="button"
+                  title={
+                    <VStack gap="xs">
+                      <Badge label={s.label} tone={s.tone} />
+                      <Text variant="body" weight="semibold">
+                        {others.length > 0 ? `With ${others.join(', ')}` : f.title}
+                      </Text>
+                    </VStack>
+                  }
+                  accessibilityLabel={`${s.label}: ${others.length > 0 ? `with ${others.join(', ')}` : f.title}`}
                   onPress={() => go({ kind: 'finding', findingId: f.id })}
-                  style={({ pressed }) => [styles.findingRow, { borderColor: c.border, opacity: pressed ? 0.7 : 1 }]}>
-                  <View style={{ flex: 1, gap: 4 }}>
-                    <Badge label={s.label} color={s.color} background={s.background} />
-                    <T variant="body" style={{ fontWeight: '600' }}>
-                      {others.length > 0 ? `With ${others.join(', ')}` : f.title}
-                    </T>
-                  </View>
-                  <Ionicons name="chevron-forward" size={18} color={c.muted} />
-                </Pressable>
+                />
               );
             })}
-          </View>
-        </>
+          </ListGroup>
+        </Section>
       ) : null}
 
       {profile ? (
-        <>
-          <SectionTitle>Sources</SectionTitle>
-          <View>
-            {sourcesFor(profile).map((s) => (
-              <LinkRow key={s.url} source={s} />
-            ))}
-          </View>
-        </>
+        <Section title="Sources">
+          <SourceList sources={sourcesFor(profile)} />
+        </Section>
       ) : null}
     </>
   );
@@ -296,8 +293,7 @@ function FindingView({
   profiles: Record<string, DrugProfile | undefined>;
   go: (t: ExplainTarget) => void;
 }) {
-  const c = useColors();
-  const s = strengthStyle(finding.strength, c);
+  const s = strengthStyle(finding.strength);
   const x = useMemo(() => explainFinding(finding, names, profiles), [finding, names, profiles]);
   const sources = finding.evidence.map((e) => ({
     title: `FDA label: ${e.labelTitle}`,
@@ -308,108 +304,69 @@ function FindingView({
 
   return (
     <>
-      <View style={{ gap: space.sm }}>
-        <T variant="label">Interaction explained</T>
-        <T variant="title">{finding.title}</T>
-        <View style={{ alignItems: 'flex-start' }}>
-          <Badge label={s.label} color={s.color} background={s.background} />
-        </View>
-      </View>
+      <VStack gap="sm">
+        <PageHeader eyebrow="Interaction explained" title={finding.title} />
+        <Badge label={s.label} tone={s.tone} />
+      </VStack>
 
-      <SectionTitle>What was found</SectionTitle>
-      <T variant="body">{x.what}</T>
+      <Section title="What was found">
+        <Text variant="body">{x.what}</Text>
+      </Section>
 
       {x.why.length > 0 ? (
-        <>
-          <SectionTitle>Why these were matched</SectionTitle>
-          <View style={{ gap: space.sm }}>
-            {x.why.map((line) => (
-              <View key={line} style={styles.bullet}>
-                <T variant="body" color={c.muted}>
-                  –
-                </T>
-                <T variant="body" style={{ flex: 1, fontSize: 15 }}>
-                  {line}
-                </T>
-              </View>
-            ))}
-          </View>
-        </>
+        <Section title="Why these were matched">
+          <BulletList items={x.why} />
+        </Section>
       ) : null}
 
       {x.background.length > 0 ? (
-        <>
-          <SectionTitle>Background</SectionTitle>
-          <View style={{ gap: space.md }}>
-            {x.background.map((b) => (
-              <Term key={b.term} {...b} />
-            ))}
-          </View>
-        </>
+        <Section title="Background">
+          <Terms items={x.background} />
+        </Section>
       ) : null}
 
-      <SectionTitle>What this level means</SectionTitle>
-      <T variant="body" style={{ fontSize: 15 }}>
-        {x.level}
-      </T>
+      <Section title="What this level means">
+        <Text variant="body">{x.level}</Text>
+      </Section>
 
       {finding.evidence.some((e) => e.excerpts.length > 0) ? (
-        <>
-          <SectionTitle>What the labels say</SectionTitle>
-          <View style={{ gap: space.md }}>
-            {finding.evidence.flatMap((e) =>
-              e.excerpts.map((ex) => (
-                <HighlightedExcerpt
-                  key={`${e.labelMedId}-${ex.sectionTitle}-${ex.matchStart}`}
-                  excerpt={{ ...ex, sectionTitle: `${e.labelTitle} · ${ex.sectionTitle}` }}
-                />
-              )),
-            )}
-          </View>
-        </>
+        <Section title="What the labels say">
+          {finding.evidence.flatMap((e) =>
+            e.excerpts.map((ex) => (
+              <HighlightedExcerpt
+                key={`${e.labelMedId}-${ex.sectionTitle}-${ex.matchStart}`}
+                excerpt={{ ...ex, sectionTitle: `${e.labelTitle} · ${ex.sectionTitle}` }}
+              />
+            )),
+          )}
+        </Section>
       ) : null}
 
       {x.questions.length > 0 ? (
-        <>
-          <SectionTitle>Questions to ask a pharmacist</SectionTitle>
-          <View style={{ gap: space.sm }}>
-            {x.questions.map((q) => (
-              <View key={q} style={styles.bullet}>
-                <T variant="body" color={c.muted}>
-                  –
-                </T>
-                <T variant="body" style={{ flex: 1, fontSize: 15 }}>
-                  {q}
-                </T>
-              </View>
-            ))}
-          </View>
-        </>
+        <Section title="Questions to ask a pharmacist">
+          <BulletList items={x.questions} />
+        </Section>
       ) : null}
 
-      <SectionTitle>Read about each medicine</SectionTitle>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
-        {finding.medIds.map((id) => (
-          <Button
-            key={id}
-            title={names[id] ?? 'Medicine'}
-            kind="secondary"
-            compact
-            icon="book-outline"
-            onPress={() => go({ kind: 'drug', medId: id })}
-          />
-        ))}
-      </View>
+      <Section title="Read about each medicine">
+        <HStack gap="sm" wrap>
+          {finding.medIds.map((id) => (
+            <Button
+              key={id}
+              title={names[id] ?? 'Medicine'}
+              kind="tonal"
+              size="sm"
+              icon="book-outline"
+              onPress={() => go({ kind: 'drug', medId: id })}
+            />
+          ))}
+        </HStack>
+      </Section>
 
       {uniqueSources.length > 0 ? (
-        <>
-          <SectionTitle>Sources</SectionTitle>
-          <View>
-            {uniqueSources.map((src) => (
-              <LinkRow key={src.url} source={src} />
-            ))}
-          </View>
-        </>
+        <Section title="Sources">
+          <SourceList sources={uniqueSources} />
+        </Section>
       ) : null}
     </>
   );
@@ -438,7 +395,7 @@ export function ExplainPane({
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const reduced = useReducedMotion();
-  const wide = width >= wideBreakpoint;
+  const wide = width >= layout.wideBreakpoint;
   // Views opened from inside the pane, on top of `target`. They belong to the target they were opened from.
   const [nav, setNav] = useState<{ root: ExplainTarget | null; opened: ExplainTarget[] }>({ root: null, opened: [] });
   const opened = nav.root === target ? nav.opened : [];
@@ -461,19 +418,23 @@ export function ExplainPane({
     body = med ? (
       <DrugView med={med} profile={profiles[med.id]} findings={findings} names={names} go={go} />
     ) : (
-      <T variant="muted">This medicine was removed.</T>
+      <Text variant="body" tone="secondary">
+        This medicine was removed.
+      </Text>
     );
   } else if (current?.kind === 'finding') {
     const finding = findings.find((f) => f.id === current.findingId);
     body = finding ? (
       <FindingView finding={finding} names={names} profiles={profiles} go={go} />
     ) : (
-      <T variant="muted">This interaction is no longer found.</T>
+      <Text variant="body" tone="secondary">
+        This interaction is no longer found.
+      </Text>
     );
   }
 
-  const anim = (name: typeof slideIn) =>
-    reduced ? {} : { animationName: name, animationDuration: motion.slow, animationTimingFunction: ease };
+  const anim = (name: typeof slideIn): CSSAnimationProperties | null =>
+    reduced ? null : { animationName: name, animationDuration: motion.slow, animationTimingFunction: easeCss };
 
   return (
     <Modal visible={target !== null} transparent animationType="none" onRequestClose={onClose} statusBarTranslucent>
@@ -485,37 +446,29 @@ export function ExplainPane({
           accessibilityViewIsModal
           style={[
             styles.panel,
-            { backgroundColor: c.background, borderColor: c.border },
-            wide
-              ? { width: Math.min(480, width - 48), borderLeftWidth: StyleSheet.hairlineWidth }
-              : {
-                  height: '90%',
-                  borderTopLeftRadius: radius.lg,
-                  borderTopRightRadius: radius.lg,
-                  borderTopWidth: StyleSheet.hairlineWidth,
-                },
+            { backgroundColor: c.background, boxShadow: c.shadowRaised },
+            wide ? [styles.panelWide, { width: Math.min(layout.paneWidth, width - space.xxxl) }] : styles.panelNarrow,
             anim(wide ? slideIn : riseIn),
           ]}>
-          <View style={[styles.bar, { borderColor: c.border, paddingTop: wide ? space.md + insets.top : space.md }]}>
+          {wide ? null : <View style={[styles.grabber, { backgroundColor: c.borderStrong }]} />}
+          <HStack
+            gap="sm"
+            justify="between"
+            style={[styles.bar, { borderColor: c.border, paddingTop: wide ? space.md + insets.top : space.xs }]}>
             {stack.length > 1 ? (
-              <Button title="Back" kind="ghost" compact icon="chevron-back" onPress={back} />
+              <Button title="Back" kind="ghost" size="sm" icon="chevron-back" onPress={back} />
             ) : (
-              <T variant="label">Explanation</T>
+              <Text variant="label">Explanation</Text>
             )}
-            <Button
-              title="Close"
-              kind="ghost"
-              compact
-              icon="close"
-              onPress={onClose}
-              accessibilityLabel="Close the explanation"
-            />
-          </View>
+            <Button title="Close" kind="ghost" size="sm" icon="close" onPress={onClose} accessibilityLabel="Close the explanation" />
+          </HStack>
           <ScrollView
             key={stack.length}
             contentContainerStyle={[styles.content, { paddingBottom: space.xxl + insets.bottom }]}>
-            <T variant="small">General information from public FDA and NLM sources. Not medical advice.</T>
-            <FadeIn style={{ gap: space.lg }}>{body}</FadeIn>
+            <Notice tone="info" icon="information-circle-outline">
+              General information from public FDA and NLM sources. Not medical advice.
+            </Notice>
+            <FadeIn style={styles.body}>{body}</FadeIn>
             <NotAdvice />
           </ScrollView>
         </Animated.View>
@@ -528,32 +481,16 @@ const styles = StyleSheet.create({
   hostWide: { flexDirection: 'row', justifyContent: 'flex-end' },
   hostNarrow: { justifyContent: 'flex-end' },
   panel: { overflow: 'hidden', maxWidth: '100%' },
+  panelWide: { borderTopLeftRadius: radius.xl, borderBottomLeftRadius: radius.xl },
+  panelNarrow: { height: '90%', borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl },
+  grabber: { alignSelf: 'center', width: 40, height: 5, borderRadius: radius.pill, marginTop: space.sm },
   bar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
     paddingHorizontal: space.lg,
     paddingBottom: space.sm,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    minHeight: 52,
+    borderBottomWidth: 1,
+    minHeight: size.touch + space.sm,
   },
-  content: { padding: space.xl, gap: space.lg },
-  reading: { borderBottomWidth: StyleSheet.hairlineWidth, paddingVertical: space.md, gap: space.sm },
-  readingHead: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  more: { minHeight: 32, justifyContent: 'center', alignSelf: 'flex-start' },
-  sourceRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.md,
-    paddingVertical: space.md,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  findingRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.md,
-    paddingVertical: space.md,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  bullet: { flexDirection: 'row', gap: space.sm },
+  content: { padding: space.xl, gap: space.xl },
+  body: { gap: space.xl },
+  reading: { padding: space.lg },
 });
