@@ -1,5 +1,6 @@
 import { StyleSheet, View } from 'react-native';
 
+import { useColors, useScheme } from '../../theme/scheme';
 import { size as sizes } from '../../theme/tokens';
 import { family } from '../../theme/typography';
 import { Text } from '../primitives/Text';
@@ -19,12 +20,15 @@ function initialsOf(name: string) {
 
 /** A person's initials on a tint of their colour, so people are told apart by more than a dot. */
 export function Avatar({ name, color, size = 'md' }: { name: string; color: string; size?: AvatarSize }) {
+  const c = useColors();
+  const dark = useScheme() === 'dark';
   const side = sizes.avatar[size];
   return (
     <View
       accessible={false}
-      style={[styles.avatar, { width: side, height: side, borderRadius: side / 2, backgroundColor: `${color}24` }]}>
-      <Text capScale color={color} style={[styles.initials, { fontSize: side * 0.38, lineHeight: side * 0.5 }]}>
+      // Person colours are mid-tones: on the dark page the initials switch to light text on a stronger tint.
+      style={[styles.avatar, { width: side, height: side, borderRadius: side / 2, backgroundColor: `${color}${dark ? '66' : '24'}` }]}>
+      <Text capScale color={dark ? c.text : color} style={[styles.initials, { fontSize: side * 0.38, lineHeight: side * 0.5 }]}>
         {initialsOf(name)}
       </Text>
     </View>

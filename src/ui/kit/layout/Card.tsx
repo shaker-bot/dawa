@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
+import { type StyleProp, StyleSheet, View, type ViewProps, type ViewStyle } from 'react-native';
 
 import { useColors } from '../../theme/scheme';
 import { radius, type Space, space } from '../../theme/tokens';
@@ -16,16 +16,19 @@ export function Card({
   padding = 'lg',
   gap = 'md',
   style,
+  accessibilityLiveRegion,
 }: {
   children: ReactNode;
   variant?: CardVariant;
   padding?: Space | 'none';
   gap?: Space | 0;
   style?: StyleProp<ViewStyle>;
+  accessibilityLiveRegion?: ViewProps['accessibilityLiveRegion'];
 }) {
   const c = useColors();
   return (
     <View
+      accessibilityLiveRegion={accessibilityLiveRegion}
       style={[
         styles.card,
         variant === 'elevated'

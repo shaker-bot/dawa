@@ -1,10 +1,8 @@
 import { router } from 'expo-router';
-import { View } from 'react-native';
 
 import { useDataSynced } from '@/store/auth';
 import { useCare } from '@/store/care';
-import { Button, Card, Divider, EmptyState, Monogram, Row, Screen, T } from '@/ui/components';
-import { space } from '@/ui/theme';
+import { Avatar, Button, EmptyState, ListGroup, ListItem, Screen, Text } from '@/ui/kit';
 
 export default function PeopleScreen() {
   const people = useCare((s) => s.people);
@@ -17,7 +15,7 @@ export default function PeopleScreen() {
       eyebrow={people.length ? `${people.length} in your care` : 'Your household'}
       headerRight={
         people.length ? (
-          <Button title="Add" icon="person-add-outline" kind="secondary" compact onPress={() => router.push('/person/new')} />
+          <Button title="Add" icon="person-add-outline" kind="tonal" size="sm" onPress={() => router.push('/person/new')} />
         ) : undefined
       }>
       {people.length === 0 ? (
@@ -28,30 +26,28 @@ export default function PeopleScreen() {
           action={<Button title="Add a person" icon="person-add-outline" onPress={() => router.push('/person/new')} />}
         />
       ) : (
-        <Card style={{ gap: 0, paddingVertical: space.xs }}>
-          {people.map((p, i) => {
+        <ListGroup>
+          {people.map((p) => {
             const active = meds.filter((m) => m.personId === p.id && m.active).length;
             return (
-              <View key={p.id}>
-                {i > 0 ? <Divider /> : null}
-                <Row
-                  left={<Monogram name={p.name} color={p.color} size={36} />}
-                  title={p.name}
-                  subtitle={`${active} ${active === 1 ? 'medicine' : 'medicines'}${
-                    p.allergies.length ? ` · Allergies: ${p.allergies.join(', ')}` : ''
-                  }`}
-                  onPress={() => router.push(`/person/${p.id}`)}
-                  accessibilityLabel={`${p.name}, ${active} medicines`}
-                />
-              </View>
+              <ListItem
+                key={p.id}
+                leading={<Avatar name={p.name} color={p.color} />}
+                title={p.name}
+                subtitle={`${active} ${active === 1 ? 'medicine' : 'medicines'}${
+                  p.allergies.length ? ` · Allergies: ${p.allergies.join(', ')}` : ''
+                }`}
+                onPress={() => router.push(`/person/${p.id}`)}
+                accessibilityLabel={`${p.name}, ${active} medicines`}
+              />
             );
           })}
-        </Card>
+        </ListGroup>
       )}
-      <T variant="small">
+      <Text variant="bodySmall">
         {synced ? 'Saved to your account and on this device.' : 'Everything is stored on this device.'} Sharing with other
         caregivers is coming in a later version.
-      </T>
+      </Text>
     </Screen>
   );
 }

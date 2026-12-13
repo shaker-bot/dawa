@@ -1,7 +1,5 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useMemo } from 'react';
-import { Platform, StyleSheet, View, type ViewStyle } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { useNow } from '@/hooks/use-now';
@@ -19,42 +17,29 @@ import {
   shortName,
   slotsForDay,
   slotState,
-  type SlotState,
 } from '@/lib/schedule';
 import { useCare } from '@/store/care';
 import { useSafetyCheck } from '@/store/drugs';
-import { Badge, Button, Card, Divider, EmptyState, Monogram, Notice, Row, Screen, SectionTitle, T } from '@/ui/components';
+import {
+  Avatar,
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  HStack,
+  Icon,
+  ListGroup,
+  ListItem,
+  Notice,
+  ProgressMeter,
+  Screen,
+  Section,
+  StatusPill,
+  Text,
+  VStack,
+} from '@/ui/kit';
 import { FadeIn, listLayout } from '@/ui/motion';
-import { motion, type Palette, radius, space, useColors } from '@/ui/theme';
-
-function stateStyle(state: SlotState, c: Palette, time: string) {
-  return {
-    given: { label: 'Given', color: c.ok, background: c.okSoft, bar: c.primary },
-    skipped: { label: 'Skipped', color: c.muted, background: c.infoSoft, bar: c.borderStrong },
-    due: { label: 'Due now', color: c.warning, background: c.warningSoft, bar: c.accent },
-    late: { label: 'Late', color: c.danger, background: c.dangerSoft, bar: c.danger },
-    upcoming: { label: formatTime(time), color: c.info, background: c.infoSoft, bar: c.border },
-  }[state];
-}
-
-const segmentTransition = (Platform.OS === 'web'
-  ? { transitionProperty: 'background-color', transitionDuration: `${motion.slow}ms` }
-  : {}) as ViewStyle;
-
-/** One segment per dose today, coloured by its state, so the day reads at a glance. */
-function DayMeter({ states }: { states: SlotState[] }) {
-  const c = useColors();
-  return (
-    <View style={styles.meter} accessible={false}>
-      {states.map((s, i) => (
-        <View
-          key={i}
-          style={[styles.segment, { backgroundColor: stateStyle(s, c, '00:00').bar }, segmentTransition]}
-        />
-      ))}
-    </View>
-  );
-}
+import { doseStatus, useColors } from '@/ui/theme';
 
 function DoseEntry({
   slot,
@@ -73,59 +58,62 @@ function DoseEntry({
   const recordDose = useCare((s) => s.recordDose);
   const undoDose = useCare((s) => s.undoDose);
   const state = slotState(slot, log, now);
-  const s = stateStyle(state, c, slot.time);
+  const status = doseStatus(state, c, slot.time);
   const name = shortName(med.name);
 
   return (
-    <Animated.View layout={listLayout} style={[styles.entry, state === 'late' ? { backgroundColor: `${c.danger}12` } : null]}>
-      <Row
-        left={<Monogram name={person?.name ?? '?'} color={person?.color ?? c.muted} />}
+    <Animated.View layout={listLayout}>
+      <ListItem
+        tone={state === 'late' ? 'danger' : 'default'}
+        leading={<Avatar name={person?.name ?? '?'} color={person?.color ?? c.textSecondary} />}
         title={
-          <View style={styles.titleLine}>
-            <T variant="heading" style={{ flexShrink: 1 }}>
-              {name}
-            </T>
+          <HStack gap="sm" wrap>
+            <Text variant="heading">{name}</Text>
             <FadeIn key={state}>
-              <Badge label={s.label} color={s.color} background={s.background} />
+              <StatusPill state={state} time={slot.time} />
             </FadeIn>
-          </View>
+          </HStack>
         }
         subtitle={[person?.name, med.doseAmount, med.instructions].filter(Boolean).join(' · ')}
         onPress={() => router.push(`/med/${med.id}`)}
-        accessibilityLabel={`${name} for ${person?.name ?? 'unknown'}, ${s.label}. Details`}
-      />
-      {log ? (
-        <FadeIn key="recorded" style={styles.recorded}>
-          <Ionicons
-            name={log.status === 'given' ? 'checkmark-circle' : 'remove-circle-outline'}
-            size={16}
-            color={log.status === 'given' ? c.ok : c.muted}
-          />
-          <T variant="small" style={{ flex: 1 }}>
-            {log.status === 'given' ? 'Given' : 'Skipped'} at {formatClock(new Date(log.at))} by {log.by}
-          </T>
-          <Button title="Undo" kind="ghost" compact onPress={() => undoDose(log.id)} />
-        </FadeIn>
-      ) : (
-        <FadeIn key="actions" style={styles.actions}>
-          <Button
-            title="Given"
-            icon="checkmark"
-            compact
-            style={{ flex: 1 }}
-            accessibilityLabel={`Mark ${name} for ${person?.name ?? 'this person'} as given`}
-            onPress={() => recordDose({ medId: med.id, slotKey: slot.key, status: 'given' })}
-          />
-          <Button
-            title="Skip"
-            kind="secondary"
-            compact
-            style={{ flex: 1 }}
-            accessibilityLabel={`Mark ${name} as skipped`}
-            onPress={() => recordDose({ medId: med.id, slotKey: slot.key, status: 'skipped' })}
-          />
-        </FadeIn>
-      )}
+        accessibilityLabel={`${name} for ${person?.name ?? 'unknown'}, ${status.label}. Details`}>
+        {log ? (
+          <FadeIn key="recorded">
+            <HStack gap="sm">
+              <Icon
+                name={log.status === 'given' ? 'checkmark-circle' : 'remove-circle-outline'}
+                size="sm"
+                tone={log.status === 'given' ? 'success' : 'secondary'}
+              />
+              <Text variant="bodySmall" grow>
+                {log.status === 'given' ? 'Given' : 'Skipped'} at {formatClock(new Date(log.at))} by {log.by}
+              </Text>
+              <Button title="Undo" kind="ghost" size="sm" onPress={() => undoDose(log.id)} />
+            </HStack>
+          </FadeIn>
+        ) : (
+          <FadeIn key="actions">
+            <HStack gap="sm">
+              <Button
+                title="Given"
+                icon="checkmark"
+                size="sm"
+                grow
+                accessibilityLabel={`Mark ${name} for ${person?.name ?? 'this person'} as given`}
+                onPress={() => recordDose({ medId: med.id, slotKey: slot.key, status: 'given' })}
+              />
+              <Button
+                title="Skip"
+                kind="secondary"
+                size="sm"
+                grow
+                accessibilityLabel={`Mark ${name} as skipped`}
+                onPress={() => recordDose({ medId: med.id, slotKey: slot.key, status: 'skipped' })}
+              />
+            </HStack>
+          </FadeIn>
+        )}
+      </ListItem>
     </Animated.View>
   );
 }
@@ -135,23 +123,23 @@ function AsNeededEntry({ med, person, logs, now }: { med: Medication; person: Pe
   const recordDose = useCare((s) => s.recordDose);
   const { last, nextAllowedAt, givenToday } = asNeededStatus(med, logs, now);
   return (
-    <Animated.View layout={listLayout} style={styles.entry}>
-      <Row
-        left={<Monogram name={person?.name ?? '?'} color={person?.color ?? c.muted} />}
+    <Animated.View layout={listLayout}>
+      <ListItem
+        leading={<Avatar name={person?.name ?? '?'} color={person?.color ?? c.textSecondary} />}
         title={shortName(med.name)}
         subtitle={
           last
             ? `Last given ${formatClock(new Date(last.at))}${dateKey(new Date(last.at)) === dateKey(now) ? '' : ' (before today)'} · ${givenToday} today`
             : `${person?.name ?? ''} · not given yet`
         }
-        onPress={() => router.push(`/med/${med.id}`)}
-      />
-      <View style={styles.recorded}>
-        <T variant="small" style={{ flex: 1 }}>
-          {nextAllowedAt ? `Next dose allowed after ${formatClock(nextAllowedAt)}` : 'Can be given now'}
-        </T>
-        <Button title="Log a dose" kind="secondary" icon="add" compact onPress={() => recordDose({ medId: med.id, status: 'given' })} />
-      </View>
+        onPress={() => router.push(`/med/${med.id}`)}>
+        <HStack gap="sm">
+          <Text variant="bodySmall" grow>
+            {nextAllowedAt ? `Next dose allowed after ${formatClock(nextAllowedAt)}` : 'Can be given now'}
+          </Text>
+          <Button title="Log a dose" kind="tonal" icon="add" size="sm" onPress={() => recordDose({ medId: med.id, status: 'given' })} />
+        </HStack>
+      </ListItem>
     </Animated.View>
   );
 }
@@ -165,11 +153,12 @@ function SafetyBanner({ person, meds }: { person: Person; meds: Medication[] }) 
     .filter(Boolean)
     .join(', ');
   return (
-    <Notice tone={strong ? 'danger' : 'warning'} icon="shield-checkmark-outline" title={`${person.name}: ${parts}`}>
-      <View style={{ alignItems: 'flex-start', marginLeft: -space.sm }}>
-        <Button title="Review safety check" kind="ghost" compact onPress={() => router.push(`/person/${person.id}/safety`)} />
-      </View>
-    </Notice>
+    <Notice
+      tone={strong ? 'danger' : 'warning'}
+      icon="shield-checkmark-outline"
+      title={`${person.name}: ${parts}`}
+      action={<Button title="Review safety check" kind="ghost" size="sm" onPress={() => router.push(`/person/${person.id}/safety`)} />}
+    />
   );
 }
 
@@ -212,25 +201,23 @@ export default function TodayScreen() {
   return (
     <Screen title="Today" eyebrow={eyebrow}>
       {slots.length > 0 ? (
-        <View style={{ gap: space.sm }} accessibilityLiveRegion="polite">
-          <View style={styles.summary}>
-            <T variant="body" style={{ fontWeight: '500' }}>
+        <Card gap="md" accessibilityLiveRegion="polite">
+          <HStack gap="md" justify="between">
+            <Text variant="heading" grow>
               {recorded === slots.length ? 'Every dose recorded' : `${recorded} of ${slots.length} doses recorded`}
-            </T>
-            {late > 0 ? (
-              <T variant="small" color={c.danger} style={{ fontWeight: '600' }}>
-                {late} late
-              </T>
-            ) : null}
-          </View>
-          <DayMeter states={states} />
-        </View>
+            </Text>
+            {late > 0 ? <Badge label={`${late} late`} tone="danger" icon="alert-circle" /> : null}
+          </HStack>
+          <ProgressMeter segments={states.map((s) => doseStatus(s, c, '00:00').bar)} />
+        </Card>
       ) : (
-        <T variant="muted">No scheduled doses today.</T>
+        <Text variant="body" tone="secondary">
+          No scheduled doses today.
+        </Text>
       )}
 
       {/* One slot for all alerts: a banner with nothing to say renders nothing and leaves no gap. */}
-      <View style={{ gap: space.sm }}>
+      <VStack gap="sm">
         {people.map((p) => (
           <SafetyBanner key={p.id} person={p} meds={meds.filter((m) => m.personId === p.id)} />
         ))}
@@ -239,7 +226,7 @@ export default function TodayScreen() {
             {`About ${daysOfSupply(m)} days left for ${personById.get(m.personId)?.name ?? 'this person'}.`}
           </Notice>
         ))}
-      </View>
+      </VStack>
 
       {active.length === 0 ? (
         <EmptyState
@@ -259,71 +246,48 @@ export default function TodayScreen() {
       {times.map((time) => {
         const group = slots.filter((s) => s.time === time);
         const groupLate = group.some((s) => slotState(s, bySlot.get(s.key), now) === 'late');
-        const [clock, suffix] = formatTime(time).split(' ');
         return (
-          <View key={time} style={styles.group}>
-            <View style={styles.timeCol}>
-              <T variant="mono" style={{ fontSize: 17 }} color={groupLate ? c.danger : c.text}>
-                {clock}
-              </T>
-              <T variant="label" style={{ letterSpacing: 0.6 }}>
-                {suffix}
-              </T>
-              <View style={[styles.rail, { backgroundColor: c.border }]} />
-            </View>
-            <Card style={styles.groupCard}>
-              {group.map((slot, i) => (
-                <View key={slot.key}>
-                  {i > 0 ? <Divider /> : null}
-                  <DoseEntry
-                    slot={slot}
-                    med={medById.get(slot.medId)!}
-                    person={personById.get(slot.personId)}
-                    log={bySlot.get(slot.key)}
-                    now={now}
-                  />
-                </View>
+          <VStack key={time} gap="sm">
+            <HStack gap="sm">
+              <Icon name="time-outline" size="sm" tone={groupLate ? 'danger' : 'secondary'} />
+              <Text variant="numeric" tone={groupLate ? 'danger' : 'default'} accessibilityRole="header">
+                {formatTime(time)}
+              </Text>
+            </HStack>
+            <ListGroup>
+              {group.map((slot) => (
+                <DoseEntry
+                  key={slot.key}
+                  slot={slot}
+                  med={medById.get(slot.medId)!}
+                  person={personById.get(slot.personId)}
+                  log={bySlot.get(slot.key)}
+                  now={now}
+                />
               ))}
-            </Card>
-          </View>
+            </ListGroup>
+          </VStack>
         );
       })}
 
-      {asNeeded.length > 0 ? <SectionTitle>As needed</SectionTitle> : null}
       {asNeeded.length > 0 ? (
-        <Card style={styles.groupCard}>
-          {asNeeded.map((m, i) => (
-            <View key={m.id}>
-              {i > 0 ? <Divider /> : null}
-              <AsNeededEntry med={m} person={personById.get(m.personId)} logs={logs} now={now} />
-            </View>
-          ))}
-        </Card>
+        <Section title="As needed">
+          <ListGroup>
+            {asNeeded.map((m) => (
+              <AsNeededEntry key={m.id} med={m} person={personById.get(m.personId)} logs={logs} now={now} />
+            ))}
+          </ListGroup>
+        </Section>
       ) : null}
 
       {active.length > 0 ? (
-        <View style={styles.footer}>
-          <Ionicons name="information-circle-outline" size={16} color={c.muted} />
-          <T variant="small" style={{ flex: 1 }}>
+        <HStack gap="sm">
+          <Icon name="information-circle-outline" size="sm" />
+          <Text variant="bodySmall" grow>
             Doses show as due 30 minutes before their time and late an hour after.
-          </T>
-        </View>
+          </Text>
+        </HStack>
       ) : null}
     </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  summary: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: space.md },
-  meter: { flexDirection: 'row', gap: 3, height: 6 },
-  segment: { flex: 1, borderRadius: radius.xs },
-  group: { flexDirection: 'row', gap: space.md },
-  timeCol: { width: 52, alignItems: 'flex-start', paddingTop: space.md, gap: 0 },
-  rail: { width: StyleSheet.hairlineWidth, flex: 1, marginTop: space.sm, marginLeft: 6 },
-  groupCard: { flex: 1, gap: 0, paddingVertical: space.xs, paddingHorizontal: space.lg, overflow: 'hidden' },
-  entry: { paddingVertical: space.sm, gap: space.xs, marginHorizontal: -space.lg, paddingHorizontal: space.lg },
-  titleLine: { flexDirection: 'row', alignItems: 'center', gap: space.sm, flexWrap: 'wrap' },
-  actions: { flexDirection: 'row', gap: space.sm, paddingLeft: 40, paddingBottom: space.xs },
-  recorded: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingLeft: 40, minHeight: 40 },
-  footer: { flexDirection: 'row', gap: space.sm, alignItems: 'center' },
-});
