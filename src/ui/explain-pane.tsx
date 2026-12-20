@@ -198,7 +198,6 @@ function DrugView({
   return (
     <>
       <PageHeader
-        eyebrow="About this medicine"
         title={shortName(med.name)}
         subtitle={
           profile?.ingredients.length
@@ -313,7 +312,7 @@ function FindingView({
   return (
     <>
       <VStack gap="sm">
-        <PageHeader eyebrow="Interaction explained" title={finding.title} />
+        <PageHeader title={finding.title} />
         <Badge label={s.label} tone={s.tone} />
       </VStack>
 

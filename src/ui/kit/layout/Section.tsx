@@ -38,5 +38,6 @@ export function Section({
 }
 
 const styles = StyleSheet.create({
-  header: { marginTop: space.sm, minHeight: space.xxl },
+  // Extra air above a section separates it from the one before more than its own rows are apart.
+  header: { marginTop: space.md, minHeight: space.xxl },
 });

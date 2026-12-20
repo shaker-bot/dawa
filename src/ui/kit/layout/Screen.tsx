@@ -21,13 +21,14 @@ export function Screen({
   children,
   scroll = true,
   title,
-  eyebrow,
+  subtitle,
   headerRight,
 }: {
   children: ReactNode;
   scroll?: boolean;
   title?: string;
-  eyebrow?: string;
+  /** A line under the title, such as the date. */
+  subtitle?: string;
   headerRight?: ReactNode;
 }) {
   const c = useColors();
@@ -55,7 +56,7 @@ export function Screen({
       ]}>
       {title ? (
         <Reveal index={0} style={styles.header}>
-          <PageHeader large title={title} eyebrow={eyebrow} action={headerRight} />
+          <PageHeader large title={title} subtitle={subtitle} action={headerRight} />
         </Reveal>
       ) : null}
       {revealed}
@@ -87,5 +88,5 @@ const styles = StyleSheet.create({
   },
   contentWide: { paddingHorizontal: space.xl },
   slot: { gap: space.lg },
-  header: { marginBottom: space.xs },
+  header: { marginBottom: space.sm },
 });

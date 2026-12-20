@@ -17,6 +17,8 @@ import {
   Card,
   confirm,
   HStack,
+  ListGroup,
+  ListItem,
   Notice,
   Screen,
   Section,
@@ -91,7 +93,7 @@ export default function SettingsScreen() {
   };
 
   return (
-    <Screen title="Settings" eyebrow="This device">
+    <Screen title="Settings">
       {signedIn ? (
         <Section title="Account">
           <Card>
@@ -213,24 +215,27 @@ export default function SettingsScreen() {
       <Section title="About the drug information">
         <Card>
           <Text variant="body">
-            Medicine names come from RxNorm (US National Library of Medicine). Side effects, warnings and interaction text
-            come from FDA drug labels via openFDA, and drug classes from RxClass. Labels are matched to each medicine
-            automatically and cached on this device for 30 days. A published-study summary, when you ask for one, is
-            written by Grok from PubMed, Cochrane, ClinicalTrials.gov and FDA pages.
+            Medicine names come from RxNorm, from the US National Library of Medicine. Side effects, warnings and
+            interactions come from FDA drug labels through openFDA, and drug classes from RxClass. Labels are matched to
+            each medicine automatically and kept on this device for 30 days.
+          </Text>
+          <Text variant="body">
+            When you ask about published studies, Grok writes a summary from PubMed, Cochrane, ClinicalTrials.gov and
+            FDA pages.
           </Text>
           <Disclaimer />
-          <HStack gap="xs" wrap>
-            <Button title="openFDA" kind="ghost" size="sm" icon="open-outline" onPress={() => openLink('https://open.fda.gov/apis/drug/label/')} />
-            <Button title="RxNorm" kind="ghost" size="sm" icon="open-outline" onPress={() => openLink('https://www.nlm.nih.gov/research/umls/rxnorm/')} />
-            <Button title="DailyMed" kind="ghost" size="sm" icon="open-outline" onPress={() => openLink('https://dailymed.nlm.nih.gov/')} />
-          </HStack>
-          <Button
-            title={`Refresh drug information (${cachedCount} cached)`}
-            kind="secondary"
-            icon="refresh-outline"
-            onPress={clearDrugCache}
-          />
         </Card>
+        <ListGroup>
+          <ListItem external title="openFDA drug labels" onPress={() => openLink('https://open.fda.gov/apis/drug/label/')} />
+          <ListItem external title="RxNorm" onPress={() => openLink('https://www.nlm.nih.gov/research/umls/rxnorm/')} />
+          <ListItem external title="DailyMed" onPress={() => openLink('https://dailymed.nlm.nih.gov/')} />
+        </ListGroup>
+        <VStack gap="xs">
+          <Button title="Refresh drug information" kind="secondary" icon="refresh-outline" onPress={clearDrugCache} />
+          <Text variant="bodySmall" align="center">
+            {`${cachedCount} ${cachedCount === 1 ? 'medicine' : 'medicines'} saved on this device`}
+          </Text>
+        </VStack>
       </Section>
 
       <Section title="Data">
@@ -249,6 +254,8 @@ export default function SettingsScreen() {
           {authStatus === 'disabled' && __DEV__ ? (
             <Text variant="bodySmall">Accounts are off in this build. Set EXPO_PUBLIC_WORKOS_CLIENT_ID to turn on sign-in.</Text>
           ) : null}
+        </Card>
+        <VStack gap="xs">
           <Button
             title="Export data"
             kind="secondary"
@@ -259,32 +266,32 @@ export default function SettingsScreen() {
               void exportData();
             }}
           />
-          <Text variant="bodySmall">
+          <Text variant="bodySmall" align="center">
             A JSON file of the people, medicines and dose history, to keep or open in another system.
           </Text>
-          {exportError ? (
-            <Notice tone="warning" icon="alert-circle-outline">
-              {exportError}
-            </Notice>
-          ) : null}
-          <Button
-            title="Erase all data"
-            kind="danger"
-            icon="trash-outline"
-            onPress={async () => {
-              const where = synced
-                ? ' for this account will be deleted from this device and from your account'
-                : signedIn
-                  ? ' for this account will be deleted from this device'
-                  : ' will be deleted from this device';
-              if (await confirm('Erase all data?', `People, medicines and dose history${where}.`, 'Erase', true)) {
-                eraseAll();
-                clearDrugCache();
-                router.replace('/');
-              }
-            }}
-          />
-        </Card>
+        </VStack>
+        {exportError ? (
+          <Notice tone="warning" icon="alert-circle-outline">
+            {exportError}
+          </Notice>
+        ) : null}
+        <Button
+          title="Erase all data"
+          kind="danger"
+          icon="trash-outline"
+          onPress={async () => {
+            const where = synced
+              ? ' for this account will be deleted from this device and from your account'
+              : signedIn
+                ? ' for this account will be deleted from this device'
+                : ' will be deleted from this device';
+            if (await confirm('Erase all data?', `People, medicines and dose history${where}.`, 'Erase', true)) {
+              eraseAll();
+              clearDrugCache();
+              router.replace('/');
+            }
+          }}
+        />
       </Section>
       <Text variant="caption" tone="tertiary" align="center">{`Dawa ${Constants.expoConfig?.version ?? ''}`}</Text>
     </Screen>

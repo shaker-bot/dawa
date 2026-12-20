@@ -1,5 +1,6 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
+import { StyleSheet } from 'react-native';
 
 import { daysOfSupply, describeSchedule, formatWhen, needsRefill, shortName } from '@/lib/schedule';
 import { useCare } from '@/store/care';
@@ -8,9 +9,8 @@ import { Disclaimer, FindingCard, SideEffects } from '@/ui/drug-info';
 import { ExplainPane, type ExplainTarget } from '@/ui/explain-pane';
 import {
   Button,
-  Card,
   confirm,
-  HStack,
+  Fact,
   Icon,
   ListGroup,
   ListItem,
@@ -23,17 +23,15 @@ import {
   TextField,
   VStack,
 } from '@/ui/kit';
+import { space } from '@/ui/theme';
 
-function SupplyCard({ medId }: { medId: string }) {
+/** Adds tablets after a refill. Sits under the facts, where the count it changes is shown. */
+function RefillField({ medId }: { medId: string }) {
   const med = useCare((s) => s.meds.find((m) => m.id === medId))!;
   const restock = useCare((s) => s.restock);
   const [adding, setAdding] = useState('');
-  if (!med.supply) return null;
-  const days = daysOfSupply(med);
   return (
-    <Card>
-      <Text variant="label">Supply</Text>
-      <Text variant="heading">{`${med.supply.onHand} on hand${days !== undefined ? ` · about ${days} days` : ''}`}</Text>
+    <VStack gap="md" style={styles.refill}>
       {needsRefill(med) ? (
         <Notice tone="warning" icon="cube-outline">
           Time to refill.
@@ -57,7 +55,7 @@ function SupplyCard({ medId }: { medId: string }) {
           />
         }
       />
-    </Card>
+    </VStack>
   );
 }
 
@@ -93,6 +91,7 @@ export default function MedicineScreen() {
   }
 
   const mine = findings.filter((f) => f.medIds.includes(med.id));
+  const days = daysOfSupply(med);
   const otherActive = personMeds.filter((m) => m.active && m.id !== med.id).length;
 
   return (
@@ -105,12 +104,8 @@ export default function MedicineScreen() {
           }}
         />
 
-        <VStack gap="md">
-          <PageHeader
-            eyebrow={person ? `For ${person.name}` : undefined}
-            title={shortName(med.name)}
-            subtitle={shortName(med.name) !== med.name ? med.name : undefined}
-          />
+        <VStack gap="lg">
+          <PageHeader title={shortName(med.name)} subtitle={shortName(med.name) !== med.name ? med.name : undefined} />
           <Button
             title="Learn about this medicine"
             kind="tonal"
@@ -127,18 +122,17 @@ export default function MedicineScreen() {
           </Notice>
         ) : null}
 
-        <Card>
-          <Text variant="label">Dose</Text>
-          <Text variant="heading">{[med.doseAmount, med.instructions].filter(Boolean).join(' · ')}</Text>
-          <HStack gap="sm">
-            <Icon name="time-outline" size="sm" />
-            <Text variant="body" tone="secondary" grow>
-              {describeSchedule(med.schedule)}
-            </Text>
-          </HStack>
-        </Card>
-
-        <SupplyCard medId={med.id} />
+        <ListGroup>
+          {person ? <Fact label="For">{person.name}</Fact> : null}
+          <Fact label="Dose">{[med.doseAmount, med.instructions].filter(Boolean).join(' · ')}</Fact>
+          <Fact label="When">{describeSchedule(med.schedule)}</Fact>
+          {med.supply ? (
+            <Fact label="On hand">
+              {`${med.supply.onHand}${days !== undefined ? `, about ${days} days` : ''}`}
+            </Fact>
+          ) : null}
+          {med.supply ? <RefillField medId={med.id} /> : null}
+        </ListGroup>
 
         {med.active ? (
           <Section title="Interactions">
@@ -222,3 +216,7 @@ export default function MedicineScreen() {
     </>
   );
 }
+
+const styles = StyleSheet.create({
+  refill: { padding: space.lg },
+});

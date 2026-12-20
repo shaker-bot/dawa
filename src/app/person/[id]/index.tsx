@@ -7,11 +7,9 @@ import { useSafetyCheck } from '@/store/drugs';
 import { Disclaimer, FindingCard } from '@/ui/drug-info';
 import {
   Avatar,
-  Badge,
   Button,
-  Chip,
   EmptyState,
-  HStack,
+  Fact,
   ListGroup,
   ListItem,
   Loading,
@@ -20,6 +18,7 @@ import {
   Screen,
   Section,
   Text,
+  VStack,
 } from '@/ui/kit';
 
 export default function PersonScreen() {
@@ -55,22 +54,24 @@ export default function PersonScreen() {
 
       <PageHeader
         leading={<Avatar name={person.name} color={person.color} size="lg" />}
-        eyebrow={`${active.length} active ${active.length === 1 ? 'medicine' : 'medicines'}`}
         title={person.name}
+        subtitle={`${active.length} ${active.length === 1 ? 'medicine' : 'medicines'}`}
       />
 
-      <HStack gap="sm" wrap>
-        <Text variant="label" tone="default">
-          Allergies
-        </Text>
-        {person.allergies.length ? (
-          person.allergies.map((a) => <Chip key={a} label={a} icon="alert-circle-outline" />)
-        ) : (
-          <Text variant="bodySmall">None recorded</Text>
-        )}
-      </HStack>
+      <ListGroup>
+        <Fact label="Allergies">
+          {person.allergies.length ? (
+            person.allergies.join(', ')
+          ) : (
+            <Text variant="body" tone="secondary" grow>
+              None recorded
+            </Text>
+          )}
+        </Fact>
+        {person.notes ? <Fact label="Notes">{person.notes}</Fact> : null}
+      </ListGroup>
 
-      <Section title="Medicines" action={<Button title="Add" icon="add" kind="tonal" size="sm" onPress={addMedicine} />}>
+      <Section title="Medicines" action={<Button title="Add" icon="add" kind="ghost" size="sm" onPress={addMedicine} />}>
         {active.length === 0 ? (
           <EmptyState
             icon="medkit-outline"
@@ -86,8 +87,19 @@ export default function PersonScreen() {
                 <ListItem
                   key={m.id}
                   title={shortName(m.name)}
-                  subtitle={`${m.doseAmount} · ${describeSchedule(m.schedule)}${days !== undefined ? ` · ${days} days left` : ''}`}
-                  trailing={needsRefill(m) ? <Badge label="Refill" tone="warning" icon="cube-outline" /> : undefined}
+                  subtitle={
+                    <VStack gap="xxs">
+                      <Text variant="bodySmall">{`${m.doseAmount} · ${describeSchedule(m.schedule)}`}</Text>
+                      {days !== undefined ? (
+                        <Text variant="bodySmall" tone={needsRefill(m) ? 'warning' : 'secondary'} weight={needsRefill(m) ? 'semibold' : undefined}>
+                          {needsRefill(m) ? `${days} days left, refill soon` : `${days} days left`}
+                        </Text>
+                      ) : null}
+                    </VStack>
+                  }
+                  accessibilityLabel={`${shortName(m.name)}, ${m.doseAmount}, ${describeSchedule(m.schedule)}${
+                    days !== undefined ? `, ${days} days left${needsRefill(m) ? ', refill soon' : ''}` : ''
+                  }`}
                   onPress={() => router.push(`/med/${m.id}`)}
                 />
               );
@@ -143,11 +155,6 @@ export default function PersonScreen() {
         </Section>
       ) : null}
 
-      {person.notes ? (
-        <Section title="Notes">
-          <Text variant="body">{person.notes}</Text>
-        </Section>
-      ) : null}
     </Screen>
   );
 }

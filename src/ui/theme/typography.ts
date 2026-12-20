@@ -27,18 +27,19 @@ export function familyFor(weight: TextStyle['fontWeight'] | undefined): string {
 export type TypeRole = 'display' | 'title' | 'heading' | 'body' | 'bodySmall' | 'caption' | 'label' | 'numeric';
 
 /**
- * The type scale. Body text is 17pt so medicine names and instructions read comfortably at arm's
- * length; everything still scales with the device's text size setting.
+ * The type scale: few sizes, clear steps. Body text is 17pt so medicine names and instructions read
+ * comfortably at arm's length, and nothing drops below 14pt. Everything still scales with the
+ * device's text size setting. Large sizes are tracked in slightly, small ones are left at 0.
  */
 export const type: Record<TypeRole, Required<Pick<TextStyle, 'fontSize' | 'lineHeight' | 'fontFamily'>> & TextStyle> = {
-  display: { fontFamily: family.bold, fontSize: 34, lineHeight: 40, letterSpacing: -0.6 },
-  title: { fontFamily: family.bold, fontSize: 26, lineHeight: 32, letterSpacing: -0.3 },
-  heading: { fontFamily: family.semibold, fontSize: 18, lineHeight: 24 },
+  display: { fontFamily: family.bold, fontSize: 32, lineHeight: 38, letterSpacing: -0.6 },
+  title: { fontFamily: family.bold, fontSize: 24, lineHeight: 30, letterSpacing: -0.3 },
+  heading: { fontFamily: family.semibold, fontSize: 18, lineHeight: 24, letterSpacing: -0.1 },
   body: { fontFamily: family.regular, fontSize: 17, lineHeight: 25 },
   bodySmall: { fontFamily: family.regular, fontSize: 15, lineHeight: 21 },
-  caption: { fontFamily: family.medium, fontSize: 13.5, lineHeight: 18 },
-  /** Section and field labels: sentence case, semibold, no shouting capitals. */
-  label: { fontFamily: family.semibold, fontSize: 14.5, lineHeight: 19, letterSpacing: 0.1 },
+  caption: { fontFamily: family.medium, fontSize: 14, lineHeight: 19 },
+  /** Field labels: sentence case and semibold, at reading size next to their fields. */
+  label: { fontFamily: family.semibold, fontSize: 15, lineHeight: 20 },
   /** Times and counts, with even figures so columns line up. */
   numeric: { fontFamily: family.semibold, fontSize: 17, lineHeight: 22, fontVariant: ['tabular-nums'] },
 };

@@ -12,7 +12,6 @@ export default function PeopleScreen() {
   return (
     <Screen
       title="People"
-      eyebrow={people.length ? `${people.length} in your care` : 'Your household'}
       headerRight={
         people.length ? (
           <Button title="Add" icon="person-add-outline" kind="tonal" size="sm" onPress={() => router.push('/person/new')} />
@@ -35,7 +34,7 @@ export default function PeopleScreen() {
                 leading={<Avatar name={p.name} color={p.color} />}
                 title={p.name}
                 subtitle={`${active} ${active === 1 ? 'medicine' : 'medicines'}${
-                  p.allergies.length ? ` · Allergies: ${p.allergies.join(', ')}` : ''
+                  p.allergies.length ? ` · Allergic to ${p.allergies.join(', ')}` : ''
                 }`}
                 onPress={() => router.push(`/person/${p.id}`)}
                 accessibilityLabel={`${p.name}, ${active} medicines`}
