@@ -65,7 +65,7 @@ export function FindingCard({
         <Text variant="body">{finding.summary}</Text>
       </VStack>
       {onExplain || excerptCount > 0 ? (
-        <HStack gap="xl" wrap>
+        <HStack gap="xl" wrap style={styles.actions}>
           {onExplain ? <InlineButton icon="book-outline" label="Explain this" onPress={onExplain} /> : null}
           {excerptCount > 0 ? (
             <InlineButton
@@ -119,7 +119,7 @@ export function SideEffects({ profile }: { profile: DrugProfile }) {
       ) : null}
       {label.commonSideEffects ? (
         <Card>
-          <Text variant="label">Most common side effects</Text>
+          <Text variant="heading">Most common side effects</Text>
           <Text variant="body" selectable>
             {label.commonSideEffects}
           </Text>
@@ -159,4 +159,6 @@ export function Disclaimer() {
 const styles = StyleSheet.create({
   match: { borderRadius: radius.xs },
   evidence: { gap: space.sm },
+  // The inline buttons are touch-sized; this pulls the card's bottom edge back to the text.
+  actions: { marginBottom: -space.sm },
 });

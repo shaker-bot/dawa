@@ -10,8 +10,8 @@ const light = {
   surfaceSunken: '#F3EDE4',
   text: '#2A2420',
   textSecondary: '#6B6158',
-  /** Placeholders and the quietest captions. */
-  textTertiary: '#958A80',
+  /** Placeholders and the quietest captions. Still 4.5:1 on the page and on sunken inputs. */
+  textTertiary: '#716760',
   border: '#ECE4D9',
   borderStrong: '#D9CDBF',
   primary: '#167A6E',
@@ -34,9 +34,9 @@ const light = {
   infoSoft: '#F2EDE5',
   highlight: '#FBE2A2',
   scrim: 'rgba(42, 36, 32, 0.36)',
-  /** Card edges: barely there in light mode, where the shadow does the work. */
-  cardBorder: 'rgba(120, 90, 60, 0.08)',
-  shadowCard: '0px 1px 2px rgba(74, 52, 30, 0.05), 0px 6px 18px rgba(74, 52, 30, 0.06)',
+  /** Card edges: a hairline of the ink, so cards sit on the page without a cloud of shadow. */
+  cardBorder: 'rgba(120, 90, 60, 0.13)',
+  shadowCard: '0px 1px 2px rgba(74, 52, 30, 0.04)',
   shadowRaised: '0px 2px 4px rgba(74, 52, 30, 0.06), 0px 12px 32px rgba(74, 52, 30, 0.12)',
 };
 
@@ -48,7 +48,7 @@ const dark: Palette = {
   surfaceSunken: '#171412',
   text: '#F4EEE7',
   textSecondary: '#B8ADA3',
-  textTertiary: '#857A71',
+  textTertiary: '#9C9187',
   border: '#36302B',
   borderStrong: '#4B443D',
   primary: '#5CC4B2',

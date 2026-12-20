@@ -40,13 +40,16 @@ component to the kit rather than an inline style in the screen.
 | Folder       | Components                                                                                     |
 | ------------ | ---------------------------------------------------------------------------------------------- |
 | `primitives` | `Text`, `TextLink`, `Icon`, `Stack` / `HStack` / `VStack`, `PressableBase`                    |
-| `layout`     | `Screen`, `PageHeader`, `Section`, `Card`, `ListGroup` / `ListItem`, `Divider`, `Disclosure`, `Chevron`, `BulletList` |
+| `layout`     | `Screen`, `PageHeader`, `Section`, `Card`, `ListGroup` / `ListItem`, `Fact`, `Divider`, `Disclosure`, `Chevron`, `BulletList` |
 | `forms`      | `Button`, `IconButton`, `InlineButton`, `TextField`, `Chip`, `SegmentedControl`, `ToggleRow`   |
 | `feedback`   | `Badge`, `StatusPill`, `Notice`, `EmptyState`, `Loading`, `Avatar`, `Dot`, `IconTile`, `ProgressMeter`, `confirm` |
 
 Some conventions:
 
 - `Screen` gives every tab and detail page the same padding, width cap, large header and entrance.
+  The header is a title with an optional line under it (a date, a count), never a small line above it.
+- Facts about one thing (dose, schedule, supply, allergies) are `Fact` rows in one `ListGroup`: the
+  label and its value side by side, both at reading size.
 - Group related rows in one `ListGroup` instead of a card per row. `ListItem` handles the chevron,
   external-link icon, dividers and the 60pt row height.
 - `Text` variants carry their own colour: `bodySmall`, `caption` and `label` default to the secondary
