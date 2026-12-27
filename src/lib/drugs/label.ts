@@ -85,11 +85,49 @@ function removeRepeatedHeading(text: string): string {
   return text;
 }
 
+const BOXED_WARNING_BOILERPLATE = /\s*See full prescribing information for complete boxed warning\.?/gi;
+
+/** A full stop here does not end a sentence. Missing a real sentence end is harmless: less is compared. */
+const ABBREVIATION_BEFORE_BREAK = /(?:\b(?:e\.g|i\.e|vs|etc|approx|Dr|No|St)|\b[A-Z])\.$/;
+
+function splitSentences(text: string): string[] {
+  const sentences: string[] = [];
+  let start = 0;
+  for (const match of text.matchAll(/[.!?]\s+(?=[A-Z•"“(\[])/g)) {
+    const end = (match.index ?? 0) + 1;
+    if (ABBREVIATION_BEFORE_BREAK.test(text.slice(start, end))) continue;
+    sentences.push(text.slice(start, end));
+    start = end + match[0].length - 1;
+  }
+  if (start < text.length) sentences.push(text.slice(start));
+  return sentences;
+}
+
+/**
+ * openFDA often puts both the "highlights" copy and the full copy of a boxed warning in the one
+ * field. Drops the pointer sentence between them and every sentence that already appeared (compared
+ * without regard to case and spacing), keeping first occurrences in order. What remains is the
+ * label's own wording, untouched.
+ */
+export function cleanBoxedWarning(text: string): string {
+  const withoutBoilerplate = text.replace(BOXED_WARNING_BOILERPLATE, '').replace(/\s+/g, ' ').trim();
+  const seen = new Set<string>();
+  const kept: string[] = [];
+  for (const sentence of splitSentences(withoutBoilerplate)) {
+    const key = sentence.replace(/\s+/g, ' ').trim().toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    kept.push(sentence.trim());
+  }
+  return kept.join(' ');
+}
+
 export function sectionText(label: OpenFdaLabel, key: string): string | undefined {
   const value = label[key];
   if (!Array.isArray(value)) return undefined;
   const joined = value.filter((v): v is string => typeof v === 'string').join(' ');
-  const cleaned = cleanLabelText(joined);
+  let cleaned = cleanLabelText(joined);
+  if (key === 'boxed_warning') cleaned = cleanBoxedWarning(cleaned);
   return cleaned.length > 0 ? cleaned : undefined;
 }
 

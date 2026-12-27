@@ -83,7 +83,7 @@
    "kind": "rx",
    "manufacturer": "PD-Rx Pharmaceuticals, Inc.",
    "effectiveDate": "2026-11-05",
-   "boxedWarning": "WARNING: BLEEDING RISK Warfarin sodium can cause major or fatal bleeding. Perform regular monitoring of INR in all treated patients. Drugs, dietary changes, and other factors affect INR levels achieved with warfarin sodium therapy. Instruct patients about prevention measures to minimize risk of bleeding and to report signs and symptoms of bleeding. WARNING: BLEEDING RISK See full prescribing information for complete boxed warning. Warfarin sodium can cause major or fatal bleeding. Perform regular monitoring of INR in all treated patients. Drugs, dietary changes, and other factors affect INR levels achieved with warfarin sodium therapy. Instruct patients about prevention measures to minimize risk of bleeding and to report signs and symptoms of bleeding.",
+   "boxedWarning": "WARNING: BLEEDING RISK Warfarin sodium can cause major or fatal bleeding. Perform regular monitoring of INR in all treated patients. Drugs, dietary changes, and other factors affect INR levels achieved with warfarin sodium therapy. Instruct patients about prevention measures to minimize risk of bleeding and to report signs and symptoms of bleeding.",
    "commonSideEffects": "Most common adverse reactions to warfarin sodium are fatal and nonfatal hemorrhage from any tissue or organ.",
    "sideEffectSections": [
     {
@@ -116,7 +116,7 @@
     {
      "key": "boxed_warning",
      "title": "Boxed warning",
-     "text": "WARNING: BLEEDING RISK Warfarin sodium can cause major or fatal bleeding. Perform regular monitoring of INR in all treated patients. Drugs, dietary changes, and other factors affect INR levels achieved with warfarin sodium therapy. Instruct patients about prevention measures to minimize risk of bleeding and to report signs and symptoms of bleeding. WARNING: BLEEDING RISK See full prescribing information for complete boxed warning. Warfarin sodium can cause major or fatal bleeding. Perform regular monitoring of INR in all treated patients. Drugs, dietary changes, and other factors affect INR levels achieved with warfarin sodium therapy. Instruct patients about prevention measures to minimize risk of bleeding and to report signs and symptoms of bleeding."
+     "text": "WARNING: BLEEDING RISK Warfarin sodium can cause major or fatal bleeding. Perform regular monitoring of INR in all treated patients. Drugs, dietary changes, and other factors affect INR levels achieved with warfarin sodium therapy. Instruct patients about prevention measures to minimize risk of bleeding and to report signs and symptoms of bleeding."
     }
    ],
    "dailyMedUrl": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=21255cd5-3c2e-4574-9620-9347d14256b3"
@@ -465,7 +465,7 @@
    "kind": "rx",
    "manufacturer": "AvPAK",
    "effectiveDate": "2026-01-12",
-   "boxedWarning": "WARNING: SUICIDAL THOUGHTS AND BEHAVIORS Antidepressants increased the risk of suicidal thoughts and behavior in pediatric and young adult patients in short-term studies. Closely monitor all antidepressant-treated patients for clinical worsening, and for emergence of suicidal thoughts and behaviors. WARNING: SUICIDAL THOUGHTS AND BEHAVIORS See full prescribing information for complete boxed warning. Antidepressants increased the risk of suicidal thoughts and behaviors in pediatric and young adult patients Closely monitor for clinical worsening and emergence of suicidal thoughts and behaviors",
+   "boxedWarning": "WARNING: SUICIDAL THOUGHTS AND BEHAVIORS Antidepressants increased the risk of suicidal thoughts and behavior in pediatric and young adult patients in short-term studies. Closely monitor all antidepressant-treated patients for clinical worsening, and for emergence of suicidal thoughts and behaviors. WARNING: SUICIDAL THOUGHTS AND BEHAVIORS Antidepressants increased the risk of suicidal thoughts and behaviors in pediatric and young adult patients Closely monitor for clinical worsening and emergence of suicidal thoughts and behaviors",
    "commonSideEffects": "Most common adverse reactions (≥5% and twice placebo) in pooled placebo-controlled MDD, OCD, PD, PTSD, SAD and PMDD clinical trials were nausea, diarrhea/loose stool, tremor, dyspepsia, decreased appetite, hyperhidrosis, ejaculation failure, and decreased libido.",
    "sideEffectSections": [
     {
@@ -498,7 +498,7 @@
     {
      "key": "boxed_warning",
      "title": "Boxed warning",
-     "text": "WARNING: SUICIDAL THOUGHTS AND BEHAVIORS Antidepressants increased the risk of suicidal thoughts and behavior in pediatric and young adult patients in short-term studies. Closely monitor all antidepressant-treated patients for clinical worsening, and for emergence of suicidal thoughts and behaviors. WARNING: SUICIDAL THOUGHTS AND BEHAVIORS See full prescribing information for complete boxed warning. Antidepressants increased the risk of suicidal thoughts and behaviors in pediatric and young adult patients Closely monitor for clinical worsening and emergence of suicidal thoughts and behaviors"
+     "text": "WARNING: SUICIDAL THOUGHTS AND BEHAVIORS Antidepressants increased the risk of suicidal thoughts and behavior in pediatric and young adult patients in short-term studies. Closely monitor all antidepressant-treated patients for clinical worsening, and for emergence of suicidal thoughts and behaviors. WARNING: SUICIDAL THOUGHTS AND BEHAVIORS Antidepressants increased the risk of suicidal thoughts and behaviors in pediatric and young adult patients Closely monitor for clinical worsening and emergence of suicidal thoughts and behaviors"
     }
    ],
    "dailyMedUrl": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=10baaffd-061e-d665-e063-6294a90a1594"
@@ -529,7 +529,7 @@
    "kind": "rx",
    "manufacturer": "PD-Rx Pharmaceuticals, Inc.",
    "effectiveDate": "2026-11-11",
-   "boxedWarning": "WARNING: FETAL TOXICITY When pregnancy is detected, discontinue lisinopril as soon as possible. Drugs that act directly on the renin-angiotensin system can cause injury and death to the developing fetus. WARNING: FETAL TOXICITY See full prescribing information for complete boxed warning. When pregnancy is detected, discontinue lisinopril as soon as possible. Drugs that act directly on the renin-angiotensin system can cause injury and death to the developing fetus.",
+   "boxedWarning": "WARNING: FETAL TOXICITY When pregnancy is detected, discontinue lisinopril as soon as possible. Drugs that act directly on the renin-angiotensin system can cause injury and death to the developing fetus.",
    "commonSideEffects": "Common adverse reactions (events 2% greater than placebo) by use: Hypertension: headache, dizziness and cough Heart Failure: hypotension and chest pain Acute Myocardial Infarction: hypotension.",
    "sideEffectSections": [
     {
@@ -562,7 +562,7 @@
     {
      "key": "boxed_warning",
      "title": "Boxed warning",
-     "text": "WARNING: FETAL TOXICITY When pregnancy is detected, discontinue lisinopril as soon as possible. Drugs that act directly on the renin-angiotensin system can cause injury and death to the developing fetus. WARNING: FETAL TOXICITY See full prescribing information for complete boxed warning. When pregnancy is detected, discontinue lisinopril as soon as possible. Drugs that act directly on the renin-angiotensin system can cause injury and death to the developing fetus."
+     "text": "WARNING: FETAL TOXICITY When pregnancy is detected, discontinue lisinopril as soon as possible. Drugs that act directly on the renin-angiotensin system can cause injury and death to the developing fetus."
     }
    ],
    "dailyMedUrl": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=03a497fe-fb09-4b2c-8ee0-2019600192b8"

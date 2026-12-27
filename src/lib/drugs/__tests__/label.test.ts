@@ -1,6 +1,6 @@
 import advilLabel from '../__fixtures__/label-advil.json';
 import lipitorLabel from '../__fixtures__/label-lipitor.json';
-import { cleanLabelText, extractCommonSideEffects, type OpenFdaLabel, scoreLabel, summarizeLabel } from '../label';
+import { cleanBoxedWarning, cleanLabelText, extractCommonSideEffects, type OpenFdaLabel, scoreLabel, summarizeLabel } from '../label';
 
 describe('cleanLabelText', () => {
   it('removes section numbers, headings and cross-references', () => {
@@ -16,6 +16,41 @@ describe('cleanLabelText', () => {
     expect(cleanLabelText('Do not use ​Do not use with any other drug containing acetaminophen')).toBe(
       'Do not use with any other drug containing acetaminophen',
     );
+  });
+});
+
+describe('cleanBoxedWarning', () => {
+  const warning =
+    'WARNING: BLEEDING RISK Warfarin sodium can cause major or fatal bleeding. Perform regular monitoring of INR in all treated patients. Drugs, dietary changes, and other factors affect INR levels achieved with warfarin sodium therapy. Instruct patients about prevention measures to minimize risk of bleeding and to report signs and symptoms of bleeding.';
+  const repeated = `${warning} WARNING: BLEEDING RISK See full prescribing information for complete boxed warning. ${warning.replace('WARNING: BLEEDING RISK ', '')}`;
+
+  it('keeps one copy of a warning that the label gives twice, without the boilerplate sentence', () => {
+    expect(cleanBoxedWarning(repeated)).toBe(warning);
+    expect(cleanBoxedWarning(repeated.replace('See full', 'SEE FULL').replace('Perform regular', 'Perform  REGULAR'))).toBe(
+      warning.replace('Perform regular', 'Perform REGULAR'),
+    );
+  });
+
+  it('leaves a warning with no repeats unchanged', () => {
+    expect(cleanBoxedWarning(warning)).toBe(warning);
+    const abbreviations =
+      'WARNING: HEPATOTOXICITY Avoid strong inducers (e.g. Rifampin) in all patients. Avoid strong inhibitors (e.g. Ketoconazole) in all patients.';
+    expect(cleanBoxedWarning(abbreviations)).toBe(abbreviations);
+  });
+
+  it('drops a partial repeat and keeps new sentences in order', () => {
+    expect(cleanBoxedWarning('WARNING: X First point. Second point. WARNING: X First point. Third point.')).toBe(
+      'WARNING: X First point. Second point. Third point.',
+    );
+  });
+
+  it('is applied to the boxed warning in a label summary and in the interaction sections', () => {
+    const summary = summarizeLabel({
+      openfda: { product_type: ['HUMAN PRESCRIPTION DRUG'] },
+      boxed_warning: [repeated],
+    } as OpenFdaLabel);
+    expect(summary.boxedWarning).toBe(warning);
+    expect(summary.interactionSections.find((s) => s.key === 'boxed_warning')?.text).toBe(warning);
   });
 });
 
