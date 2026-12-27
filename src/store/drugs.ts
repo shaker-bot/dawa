@@ -117,19 +117,41 @@ export interface SafetyCheck {
   pending: Medication[];
 }
 
+/** Checks one person's active medicines against each other and their allergies, with the profiles loaded so far. */
+function checkMedicines(active: Medication[], allergies: string[], profiles: Record<string, DrugProfile>): SafetyCheck {
+  const pending = active.filter((m) => !profiles[m.profileKey]);
+  const loaded = active.filter((m) => profiles[m.profileKey]);
+  const findings = findInteractions(
+    loaded.map((m) => ({ id: m.id, name: shortName(m.name), profile: profiles[m.profileKey] })),
+    allergies,
+  );
+  return { findings, pending };
+}
+
 /** Runs the interaction check across one person's active medicines. */
 export function useSafetyCheck(person: Person | undefined, meds: Medication[]): SafetyCheck {
   const active = useMemo(() => meds.filter((m) => m.active), [meds]);
   usePrefetchProfiles(active);
   const profiles = useDrugCache((s) => s.profiles);
   const allergies = person?.allergies;
-  return useMemo(() => {
-    const pending = active.filter((m) => !profiles[m.profileKey]);
-    const loaded = active.filter((m) => profiles[m.profileKey]);
-    const findings = findInteractions(
-      loaded.map((m) => ({ id: m.id, name: shortName(m.name), profile: profiles[m.profileKey] })),
-      allergies ?? [],
-    );
-    return { findings, pending };
-  }, [active, profiles, allergies]);
+  return useMemo(() => checkMedicines(active, allergies ?? [], profiles), [active, profiles, allergies]);
+}
+
+/** Runs the interaction check for each person, for a page that lists everyone (Today). */
+export function useSafetyChecks(people: Person[], meds: Medication[]): { person: Person; check: SafetyCheck }[] {
+  const active = useMemo(() => meds.filter((m) => m.active), [meds]);
+  usePrefetchProfiles(active);
+  const profiles = useDrugCache((s) => s.profiles);
+  return useMemo(
+    () =>
+      people.map((person) => ({
+        person,
+        check: checkMedicines(
+          active.filter((m) => m.personId === person.id),
+          person.allergies,
+          profiles,
+        ),
+      })),
+    [people, active, profiles],
+  );
 }

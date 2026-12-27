@@ -92,6 +92,7 @@ function SearchStep({ onPickConcept, onPickCustom }: { onPickConcept: (c: DrugCo
           title={`Add "${query.trim()}" as typed`}
           kind="secondary"
           icon="create-outline"
+          self="start"
           onPress={() => onPickCustom(query.trim())}
         />
       ) : null}
@@ -120,12 +121,12 @@ function ProductStep({ concept, onPick }: { concept: DrugConcept; onPick: (c: Ch
   return (
     <VStack gap="md">
       <VStack gap="xs">
-        <Text variant="title">{concept.name}</Text>
+        <Text variant="heading">{concept.name}</Text>
         <Text variant="body" tone="secondary">
           Pick the strength and form on the label, if you know it.
         </Text>
       </VStack>
-      <Button title={`Not sure: just "${concept.name}"`} kind="secondary" onPress={() => onPick(concept)} />
+      <Button title={`Not sure: just "${concept.name}"`} kind="secondary" self="start" onPress={() => onPick(concept)} />
       {error ? <Notice tone="warning">{error}</Notice> : null}
       {!products && !error ? <Loading label="Loading strengths…" /> : null}
       {products && products.length > 0 ? (
@@ -151,9 +152,9 @@ export default function AddMedicineScreen() {
   const person = people.find((p) => p.id === forPerson);
   if (!person) {
     return (
-      <Screen>
+      <Screen nav={{ title: 'Add a medicine', backHref: '/people', backLabel: 'People' }}>
         <Notice tone="info">Add a person first.</Notice>
-        <Button title="Add a person" onPress={() => router.replace('/person/new')} />
+        <Button title="Add a person" self="start" onPress={() => router.replace('/person/new')} />
       </Screen>
     );
   }
@@ -163,7 +164,7 @@ export default function AddMedicineScreen() {
     : undefined;
 
   return (
-    <Screen>
+    <Screen nav={{ title: 'Add a medicine', backHref: `/person/${person.id}`, backLabel: person.name }}>
       {people.length > 1 && !choice ? (
         <VStack gap="sm">
           <Text variant="label" tone="default">
@@ -200,7 +201,7 @@ export default function AddMedicineScreen() {
         <>
           <Card gap="xs">
             <Text variant="label">Medicine</Text>
-            <Text variant="heading">{shortName(choice.name)}</Text>
+            <Text variant="subhead">{shortName(choice.name)}</Text>
             {shortName(choice.name) !== choice.name ? <Text variant="bodySmall">{choice.name}</Text> : null}
             <Button title="Change" kind="ghost" size="sm" self="start" onPress={() => setChoice(undefined)} />
           </Card>

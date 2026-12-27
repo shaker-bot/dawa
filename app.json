@@ -23,8 +23,8 @@
       "output": "single",
       "favicon": "./assets/images/favicon.png",
       "name": "Dawa",
-      "themeColor": "#FAF6F0",
-      "backgroundColor": "#FAF6F0"
+      "themeColor": "#F6F1E9",
+      "backgroundColor": "#F6F1E9"
     },
     "plugins": [
       "expo-router",

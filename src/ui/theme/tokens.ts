@@ -19,11 +19,21 @@ export const size = {
 } as const;
 
 export const layout = {
-  /** Content width on tablets and desktop browsers. */
+  /** Width of a single column of content on tablets and desktop browsers. */
   maxContentWidth: 720,
-  /** Window width from which the web app shows a side rail instead of bottom tabs. */
+  /** Width of a page that sets a main column beside a narrower one. */
+  maxColumnsWidth: 1080,
+  /** Width of the narrower column of a two-column page. */
+  asideWidth: 320,
+  /** Window width from which the app shows a side rail instead of bottom tabs. */
   wideBreakpoint: 900,
-  railWidth: 248,
+  /** Window width from which a page has room for two columns beside the rail. */
+  columnsBreakpoint: 1180,
+  railWidth: 244,
+  /** Width of the time column in the day's schedule on wide screens. */
+  timeRailWidth: 88,
+  /** Width of a dialog, such as a confirmation. */
+  dialogWidth: 420,
   /** Width of the explanation pane on wide screens. */
   paneWidth: 480,
 } as const;

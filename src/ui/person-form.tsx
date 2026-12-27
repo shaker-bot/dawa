@@ -3,7 +3,7 @@ import { useState } from 'react';
 import type { Person } from '@/lib/model';
 import type { NewPerson } from '@/store/care';
 
-import { Button, Card, Chip, HStack, Text, TextField, VStack } from './kit';
+import { Button, Card, Chip, FormActions, HStack, Text, TextField, VStack } from './kit';
 
 const COMMON_ALLERGIES = ['Penicillin', 'Sulfa', 'Aspirin', 'NSAIDs', 'Codeine', 'Latex'];
 
@@ -89,7 +89,9 @@ export function PersonForm({
         />
         <TextField label="Notes (optional)" placeholder="Pharmacy, doctor, conditions…" value={notes} onChangeText={setNotes} multiline />
       </Card>
-      <Button title={submitLabel} onPress={submit} />
+      <FormActions>
+        <Button title={submitLabel} onPress={submit} />
+      </FormActions>
     </VStack>
   );
 }

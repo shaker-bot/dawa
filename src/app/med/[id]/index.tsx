@@ -1,11 +1,11 @@
-import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { StyleSheet } from 'react-native';
 
 import { daysOfSupply, describeSchedule, formatWhen, needsRefill, shortName } from '@/lib/schedule';
 import { useCare } from '@/store/care';
 import { useDrugProfile, useSafetyCheck } from '@/store/drugs';
-import { Disclaimer, FindingCard, SideEffects } from '@/ui/drug-info';
+import { Disclaimer, FindingList, SideEffects } from '@/ui/drug-info';
 import { ExplainPane, type ExplainTarget } from '@/ui/explain-pane';
 import {
   Button,
@@ -23,7 +23,7 @@ import {
   TextField,
   VStack,
 } from '@/ui/kit';
-import { space } from '@/ui/theme';
+import { space, useColumns } from '@/ui/theme';
 
 /** Adds tablets after a refill. Sits under the facts, where the count it changes is shown. */
 function RefillField({ medId }: { medId: string }) {
@@ -61,6 +61,7 @@ function RefillField({ medId }: { medId: string }) {
 
 export default function MedicineScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const columns = useColumns();
   const med = useCare((s) => s.meds.find((m) => m.id === id));
   const person = useCare((s) => s.people.find((p) => p.id === med?.personId));
   const allMeds = useCare((s) => s.meds);
@@ -82,7 +83,7 @@ export default function MedicineScreen() {
 
   if (!med) {
     return (
-      <Screen>
+      <Screen nav={{ title: 'Medicine', backHref: '/people', backLabel: 'People' }}>
         <Text variant="body" tone="secondary">
           This medicine was removed.
         </Text>
@@ -90,22 +91,97 @@ export default function MedicineScreen() {
     );
   }
 
+  const name = shortName(med.name);
   const mine = findings.filter((f) => f.medIds.includes(med.id));
   const days = daysOfSupply(med);
   const otherActive = personMeds.filter((m) => m.active && m.id !== med.id).length;
 
-  return (
-    <>
-      <Screen>
-        <Stack.Screen
-          options={{
-            title: shortName(med.name),
-            headerRight: () => <Button title="Edit" kind="ghost" size="sm" onPress={() => router.push(`/med/${med.id}/edit`)} />,
+  const facts = (
+    <ListGroup>
+      {person ? <Fact label="For">{person.name}</Fact> : null}
+      <Fact label="Dose">{[med.doseAmount, med.instructions].filter(Boolean).join(' · ')}</Fact>
+      <Fact label="When">{describeSchedule(med.schedule)}</Fact>
+      {med.supply ? <Fact label="On hand">{`${med.supply.onHand}${days !== undefined ? `, about ${days} days` : ''}`}</Fact> : null}
+      {med.supply ? <RefillField medId={med.id} /> : null}
+    </ListGroup>
+  );
+
+  const recent = (
+    <Section title="Recent doses">
+      {history.length === 0 ? (
+        <Text variant="body" tone="secondary">
+          None recorded yet.
+        </Text>
+      ) : (
+        <ListGroup>
+          {history.map((l) => (
+            <ListItem
+              key={l.id}
+              leading={
+                <Icon
+                  name={l.status === 'given' ? 'checkmark-circle' : 'remove-circle-outline'}
+                  size="lg"
+                  tone={l.status === 'given' ? 'success' : 'tertiary'}
+                />
+              }
+              title={<Text variant="body">{`${l.status === 'given' ? 'Given' : 'Skipped'} · ${formatWhen(l.at)}`}</Text>}
+              subtitle={`by ${l.by}`}
+            />
+          ))}
+        </ListGroup>
+      )}
+    </Section>
+  );
+
+  // Stopping and deleting are rare and one of them cannot be undone, so they are quiet rows at the
+  // end of the page rather than buttons as loud as the page's main action.
+  const manage = (
+    <Section title="Manage">
+      <ListGroup>
+        <ListItem
+          leading={<Icon name={med.active ? 'pause-circle-outline' : 'play-circle-outline'} size="lg" />}
+          title={med.active ? 'Stop this medicine' : 'Start again'}
+          subtitle={med.active ? 'Takes it off the schedule and keeps its history' : 'Puts it back on the schedule'}
+          chevron={false}
+          onPress={() => updateMedication(med.id, { active: !med.active })}
+        />
+        <ListItem
+          leading={<Icon name="trash-outline" size="lg" tone="danger" />}
+          title="Delete this medicine"
+          subtitle="Deletes its dose history too"
+          destructive
+          onPress={async () => {
+            if (await confirm(`Delete ${name}?`, 'Its dose history will be deleted too.', 'Delete', true)) {
+              removeMedication(med.id);
+              router.back();
+            }
           }}
         />
+      </ListGroup>
+    </Section>
+  );
 
+  return (
+    <>
+      <Screen
+        nav={{
+          title: name,
+          heading: false,
+          backHref: person ? `/person/${person.id}` : '/people',
+          backLabel: person?.name ?? 'People',
+          action: <Button title="Edit" kind="ghost" size="sm" onPress={() => router.push(`/med/${med.id}/edit`)} />,
+        }}
+        aside={
+          columns ? (
+            <>
+              {facts}
+              {recent}
+              {manage}
+            </>
+          ) : undefined
+        }>
         <VStack gap="lg">
-          <PageHeader title={shortName(med.name)} subtitle={shortName(med.name) !== med.name ? med.name : undefined} />
+          <PageHeader title={name} subtitle={name !== med.name ? med.name : undefined} />
           <Button
             title="Learn about this medicine"
             kind="tonal"
@@ -122,17 +198,7 @@ export default function MedicineScreen() {
           </Notice>
         ) : null}
 
-        <ListGroup>
-          {person ? <Fact label="For">{person.name}</Fact> : null}
-          <Fact label="Dose">{[med.doseAmount, med.instructions].filter(Boolean).join(' · ')}</Fact>
-          <Fact label="When">{describeSchedule(med.schedule)}</Fact>
-          {med.supply ? (
-            <Fact label="On hand">
-              {`${med.supply.onHand}${days !== undefined ? `, about ${days} days` : ''}`}
-            </Fact>
-          ) : null}
-          {med.supply ? <RefillField medId={med.id} /> : null}
-        </ListGroup>
+        {columns ? null : facts}
 
         {med.active ? (
           <Section title="Interactions">
@@ -144,9 +210,7 @@ export default function MedicineScreen() {
                   : `Nothing found between this and ${person?.name ?? 'their'}'s ${otherActive} other medicine(s).`}
               </Notice>
             ) : null}
-            {mine.map((f) => (
-              <FindingCard key={f.id} finding={f} onExplain={() => setExplain({ kind: 'finding', findingId: f.id })} />
-            ))}
+            <FindingList findings={mine} onExplain={(f) => setExplain({ kind: 'finding', findingId: f.id })} />
           </Section>
         ) : null}
 
@@ -165,52 +229,8 @@ export default function MedicineScreen() {
           <Disclaimer />
         </Section>
 
-        <Section title="Recent doses">
-          {history.length === 0 ? (
-            <Text variant="body" tone="secondary">
-              None recorded yet.
-            </Text>
-          ) : (
-            <ListGroup>
-              {history.map((l) => (
-                <ListItem
-                  key={l.id}
-                  leading={
-                    <Icon
-                      name={l.status === 'given' ? 'checkmark-circle' : 'remove-circle-outline'}
-                      size="lg"
-                      tone={l.status === 'given' ? 'success' : 'tertiary'}
-                    />
-                  }
-                  title={<Text variant="body">{`${l.status === 'given' ? 'Given' : 'Skipped'} · ${formatWhen(l.at)}`}</Text>}
-                  subtitle={`by ${l.by}`}
-                />
-              ))}
-            </ListGroup>
-          )}
-        </Section>
-
-        <VStack gap="sm">
-          <Button
-            title={med.active ? 'Stop this medicine' : 'Start again'}
-            kind="secondary"
-            icon={med.active ? 'pause-outline' : 'play-outline'}
-            onPress={() => updateMedication(med.id, { active: !med.active })}
-          />
-          <Button
-            title="Delete"
-            kind="danger"
-            icon="trash-outline"
-            onPress={async () => {
-              if (
-                await confirm(`Delete ${shortName(med.name)}?`, 'Its dose history will be deleted too.', 'Delete', true)
-              ) {
-                removeMedication(med.id);
-                router.back();
-              }
-            }}
-          />
-        </VStack>
+        {columns ? null : recent}
+        {columns ? null : manage}
       </Screen>
       <ExplainPane target={explain} onClose={() => setExplain(null)} meds={personMeds} findings={findings} />
     </>

@@ -35,6 +35,16 @@ export interface ListItemProps {
   onPress?: () => void;
   /** Opens a page outside the app: shows an "open" icon and announces itself as a link. */
   external?: boolean;
+  /** An action that removes something, such as Delete: the title is red and there is no chevron. */
+  destructive?: boolean;
+  /** Pass false for a row that acts in place (Export, Refresh) instead of opening a page. */
+  chevron?: boolean;
+  /**
+   * A control at the end of the row, such as Undo. It sits beside the pressable part of the row, not
+   * inside it, and replaces the chevron.
+   */
+  action?: ReactNode;
+  disabled?: boolean;
   /** Tints the whole item, for something that needs attention (a late dose). */
   tone?: 'default' | 'danger';
   accessibilityLabel?: string;
@@ -53,6 +63,10 @@ export function ListItem({
   trailing,
   onPress,
   external,
+  destructive,
+  chevron: showChevron = true,
+  action,
+  disabled,
   tone = 'default',
   accessibilityLabel,
   children,
@@ -63,11 +77,12 @@ export function ListItem({
     accessibilityLabel ??
     (typeof title === 'string' ? [title, typeof subtitle === 'string' ? subtitle : undefined].filter(Boolean).join(', ') : undefined);
 
-  const chevron = onPress ? (
-    <View style={[{ transform: [{ translateX: hovered && !external ? 3 : 0 }] }, webTransformTransition]}>
-      <Icon name={external ? 'open-outline' : 'chevron-forward'} tone={hovered ? 'default' : 'tertiary'} />
-    </View>
-  ) : null;
+  const chevron =
+    onPress && showChevron && !destructive && !action ? (
+      <View style={[{ transform: [{ translateX: hovered && !external ? 3 : 0 }] }, webTransformTransition]}>
+        <Icon name={external ? 'open-outline' : 'chevron-forward'} tone={hovered ? 'default' : 'tertiary'} />
+      </View>
+    ) : null;
   const end =
     trailing && chevron ? (
       <HStack gap="sm">
@@ -83,7 +98,7 @@ export function ListItem({
       {leading ? <View style={styles.leading}>{leading}</View> : null}
       <VStack gap="xxs" grow>
         {typeof title === 'string' ? (
-          <Text variant="heading" tone={external ? 'primary' : 'default'}>
+          <Text variant="subhead" tone={destructive ? 'danger' : external ? 'primary' : 'default'}>
             {title}
           </Text>
         ) : (
@@ -96,32 +111,40 @@ export function ListItem({
   );
 
   return (
-    <View style={tone === 'danger' ? { backgroundColor: c.dangerSoft } : null}>
-      {onPress ? (
-        <PressableBase
-          scaleTo={1}
-          accessibilityRole={external ? 'link' : 'button'}
-          accessibilityLabel={label}
-          onPress={onPress}
-          onHoverIn={() => setHovered(true)}
-          onHoverOut={() => setHovered(false)}
-          style={(state: PressState) => [
-            styles.row,
-            { backgroundColor: state.pressed ? c.surfaceSunken : state.hovered ? c.background : 'transparent' },
-          ]}>
-          {content}
-        </PressableBase>
-      ) : (
-        <HStack gap="md" style={styles.row}>
-          {content}
-        </HStack>
-      )}
+    <View style={[tone === 'danger' ? { backgroundColor: c.dangerSoft } : null, disabled ? styles.disabled : null]}>
+      <HStack>
+        {onPress ? (
+          <PressableBase
+            scaleTo={1}
+            containerStyle={styles.grow}
+            accessibilityRole={external ? 'link' : 'button'}
+            accessibilityLabel={label}
+            accessibilityState={{ disabled }}
+            disabled={disabled}
+            onPress={onPress}
+            onHoverIn={() => setHovered(true)}
+            onHoverOut={() => setHovered(false)}
+            style={(state: PressState) => [
+              styles.row,
+              action ? styles.rowBeforeAction : null,
+              { backgroundColor: state.pressed ? c.surfaceSunken : state.hovered ? c.background : 'transparent' },
+            ]}>
+            {content}
+          </PressableBase>
+        ) : (
+          <HStack gap="md" grow style={[styles.row, action ? styles.rowBeforeAction : null]}>
+            {content}
+          </HStack>
+        )}
+        {action ? <View style={styles.action}>{action}</View> : null}
+      </HStack>
       {children ? <View style={[styles.children, leading ? styles.childrenIndented : null]}>{children}</View> : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  grow: { flex: 1, minWidth: 0 },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -130,7 +153,10 @@ const styles = StyleSheet.create({
     paddingVertical: space.sm + space.xxs,
     paddingHorizontal: space.lg,
   },
+  rowBeforeAction: { paddingRight: space.sm },
+  action: { flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingRight: space.md },
   leading: { width: size.avatar.md, alignItems: 'center' },
   children: { paddingHorizontal: space.lg, paddingBottom: space.md },
   childrenIndented: { paddingLeft: space.lg + size.avatar.md + space.md },
+  disabled: { opacity: 0.5 },
 });

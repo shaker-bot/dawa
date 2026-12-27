@@ -8,7 +8,7 @@ import { Icon, type IconName } from '../primitives/Icon';
 import { type PressState, PressableBase } from '../primitives/PressableBase';
 import { Text } from '../primitives/Text';
 
-export type ButtonKind = 'primary' | 'secondary' | 'tonal' | 'danger' | 'ghost';
+export type ButtonKind = 'primary' | 'secondary' | 'tonal' | 'danger' | 'destructive' | 'ghost';
 export type ButtonSize = 'md' | 'sm';
 type Self = 'start' | 'center' | 'end' | 'stretch';
 
@@ -29,6 +29,8 @@ function kindColors(kind: ButtonKind, c: Palette) {
       return { bg: c.primarySoft, hover: c.primarySoft, fg: c.onPrimarySoft, border: c.primarySoft, hoverBorder: c.primary };
     case 'danger':
       return { bg: c.dangerSoft, hover: c.dangerSoft, fg: c.danger, border: c.dangerSoft, hoverBorder: c.danger };
+    case 'destructive':
+      return { bg: c.danger, hover: c.dangerPressed, fg: c.onDanger, border: c.danger, hoverBorder: c.dangerPressed };
     case 'ghost':
       return { bg: 'transparent', hover: c.primarySoft, fg: c.primary, border: 'transparent', hoverBorder: 'transparent' };
   }
@@ -37,6 +39,10 @@ function kindColors(kind: ButtonKind, c: Palette) {
 export interface ButtonProps {
   title: string;
   onPress: () => void;
+  /**
+   * `danger` is a soft red for an action that removes something; `destructive` is the solid red that
+   * confirms it in a dialog.
+   */
   kind?: ButtonKind;
   /** `md` (52pt) for main actions; `sm` (44pt) for secondary and inline actions. */
   size?: ButtonSize;
@@ -115,7 +121,7 @@ export function IconButton({
   icon: IconName;
   accessibilityLabel: string;
   onPress: () => void;
-  kind?: Exclude<ButtonKind, 'danger'>;
+  kind?: Exclude<ButtonKind, 'danger' | 'destructive'>;
   size?: ButtonSize;
   disabled?: boolean;
 }) {

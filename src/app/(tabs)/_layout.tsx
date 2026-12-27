@@ -1,26 +1,25 @@
 import { Tabs } from 'expo-router/js-tabs';
-import { useWindowDimensions } from 'react-native';
 
 import { TabBar } from '@/ui/tab-bar';
-import { layout, useColors } from '@/ui/theme';
+import { TABS } from '@/ui/tabs';
+import { useColors, useWide } from '@/ui/theme';
 
 export default function TabsLayout() {
   const c = useColors();
-  const { width } = useWindowDimensions();
-  const wide = width >= layout.wideBreakpoint;
+  const wide = useWide();
   return (
     <Tabs
-      tabBar={(props) => <TabBar {...props} />}
+      // Wide screens navigate with the side rail in the root layout, which stays put on every page.
+      tabBar={(props) => (wide ? null : <TabBar {...props} />)}
       screenOptions={{
         // Tab screens draw their own large titles, so the navigation header is hidden.
         headerShown: false,
-        tabBarPosition: wide ? 'left' : 'bottom',
         animation: 'fade',
         sceneStyle: { backgroundColor: c.background },
       }}>
-      <Tabs.Screen name="index" options={{ title: 'Today' }} />
-      <Tabs.Screen name="people" options={{ title: 'People' }} />
-      <Tabs.Screen name="settings" options={{ title: 'Settings' }} />
+      {TABS.map((tab) => (
+        <Tabs.Screen key={tab.name} name={tab.name} options={{ title: tab.title }} />
+      ))}
     </Tabs>
   );
 }

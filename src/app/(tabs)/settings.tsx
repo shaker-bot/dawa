@@ -13,10 +13,10 @@ import { useDrugCache } from '@/store/drugs';
 import { Disclaimer, openLink } from '@/ui/drug-info';
 import {
   Avatar,
-  Button,
   Card,
   confirm,
-  HStack,
+  Disclosure,
+  Icon,
   ListGroup,
   ListItem,
   Notice,
@@ -27,7 +27,6 @@ import {
   Text,
   TextField,
   ToggleRow,
-  VStack,
 } from '@/ui/kit';
 import { useColors } from '@/ui/theme';
 
@@ -92,75 +91,85 @@ export default function SettingsScreen() {
     updateSettings({ remindersEnabled: granted });
   };
 
+  const askSignOut = async () => {
+    const stays = synced
+      ? 'Your people and medicines stay saved to your account, and come back when you sign in again.'
+      : 'Your people and medicines stay on this device, and come back when you sign in again.';
+    if (await confirm('Sign out?', stays, 'Sign out')) await signOut();
+  };
+
+  const askDeleteAccount = async () => {
+    const ok = await confirm(
+      'Delete your account?',
+      'Your Dawa account, and the people, medicines and dose history saved to it, will be deleted from every device. This cannot be undone.',
+      'Delete account',
+      true,
+    );
+    if (!ok) return;
+    setDeleting(true);
+    setDeleteError(undefined);
+    try {
+      await deleteAccount();
+    } catch (error) {
+      setDeleteError(`The account was not deleted. ${error instanceof Error ? error.message : ''} Please try again.`.trim());
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  const askErase = async () => {
+    const where = synced
+      ? ' for this account will be deleted from this device and from your account'
+      : signedIn
+        ? ' for this account will be deleted from this device'
+        : ' will be deleted from this device';
+    if (await confirm('Erase all data?', `People, medicines and dose history${where}.`, 'Erase', true)) {
+      eraseAll();
+      clearDrugCache();
+      router.replace('/');
+    }
+  };
+
   return (
     <Screen title="Settings">
       {signedIn ? (
         <Section title="Account">
-          <Card>
-            <HStack gap="md">
-              <Avatar name={displayName(user)} color={c.primary} size="lg" />
-              <VStack gap="xxs" grow>
-                <Text variant="heading">{displayName(user)}</Text>
+          <ListGroup>
+            <ListItem
+              leading={<Avatar name={displayName(user)} color={c.primary} />}
+              title={displayName(user)}
+              subtitle={
                 <Text variant="bodySmall" selectable>
                   {user.email}
                 </Text>
-              </VStack>
-            </HStack>
-            <Button
+              }
+            />
+            <ListItem
+              leading={<Icon name="log-out-outline" size="lg" />}
               title="Sign out"
-              kind="secondary"
-              icon="log-out-outline"
-              onPress={async () => {
-                if (
-                  await confirm(
-                    'Sign out?',
-                    synced
-                      ? 'Your people and medicines stay saved to your account, and come back when you sign in again.'
-                      : 'Your people and medicines stay on this device, and come back when you sign in again.',
-                    'Sign out',
-                  )
-                ) {
-                  await signOut();
-                }
+              chevron={false}
+              onPress={() => {
+                void askSignOut();
               }}
             />
             {canDeleteAccount ? (
-              <Button
-                title="Delete account"
-                kind="danger"
-                icon="person-remove-outline"
-                loading={deleting}
-                onPress={async () => {
-                  if (
-                    !(await confirm(
-                      'Delete your account?',
-                      'Your Dawa account, and the people, medicines and dose history saved to it, will be deleted from every device. This cannot be undone.',
-                      'Delete account',
-                      true,
-                    ))
-                  ) {
-                    return;
-                  }
-                  setDeleting(true);
-                  setDeleteError(undefined);
-                  try {
-                    await deleteAccount();
-                  } catch (error) {
-                    setDeleteError(
-                      `The account was not deleted. ${error instanceof Error ? error.message : ''} Please try again.`.trim(),
-                    );
-                  } finally {
-                    setDeleting(false);
-                  }
+              <ListItem
+                leading={<Icon name="person-remove-outline" size="lg" tone="danger" />}
+                title={deleting ? 'Deleting the account…' : 'Delete account'}
+                subtitle="Removes the account and its data from every device"
+                destructive
+                disabled={deleting}
+                onPress={() => {
+                  void askDeleteAccount();
                 }}
               />
             ) : null}
-            {deleteError ? (
-              <Notice tone="warning" icon="alert-circle-outline">
-                {deleteError}
-              </Notice>
-            ) : null}
-          </Card>
+          </ListGroup>
+          {deleteError ? (
+            <Notice tone="warning" icon="alert-circle-outline">
+              {deleteError}
+            </Notice>
+          ) : null}
         </Section>
       ) : null}
 
@@ -212,86 +221,84 @@ export default function SettingsScreen() {
         </Card>
       </Section>
 
-      <Section title="About the drug information">
-        <Card>
-          <Text variant="body">
-            Medicine names come from RxNorm, from the US National Library of Medicine. Side effects, warnings and
-            interactions come from FDA drug labels through openFDA, and drug classes from RxClass. Labels are matched to
-            each medicine automatically and kept on this device for 30 days.
-          </Text>
-          <Text variant="body">
-            When you ask about published studies, Grok writes a summary from PubMed, Cochrane, ClinicalTrials.gov and
-            FDA pages.
-          </Text>
-          <Disclaimer />
-        </Card>
+      <Section title="Drug information">
         <ListGroup>
+          <Disclosure title="Where it comes from">
+            <Text variant="body">
+              Medicine names come from RxNorm, from the US National Library of Medicine. Side effects, warnings and
+              interactions come from FDA drug labels through openFDA, and drug classes from RxClass. Labels are matched to
+              each medicine automatically and kept on this device for 30 days.
+            </Text>
+            <Text variant="body">
+              When you ask about published studies, Grok writes a summary from PubMed, Cochrane, ClinicalTrials.gov and
+              FDA pages.
+            </Text>
+          </Disclosure>
           <ListItem external title="openFDA drug labels" onPress={() => openLink('https://open.fda.gov/apis/drug/label/')} />
           <ListItem external title="RxNorm" onPress={() => openLink('https://www.nlm.nih.gov/research/umls/rxnorm/')} />
           <ListItem external title="DailyMed" onPress={() => openLink('https://dailymed.nlm.nih.gov/')} />
+          <ListItem
+            leading={<Icon name="refresh-outline" size="lg" />}
+            title="Refresh drug information"
+            subtitle={`${cachedCount} ${cachedCount === 1 ? 'medicine' : 'medicines'} saved on this device`}
+            chevron={false}
+            onPress={clearDrugCache}
+          />
         </ListGroup>
-        <VStack gap="xs">
-          <Button title="Refresh drug information" kind="secondary" icon="refresh-outline" onPress={clearDrugCache} />
-          <Text variant="bodySmall" align="center">
-            {`${cachedCount} ${cachedCount === 1 ? 'medicine' : 'medicines'} saved on this device`}
-          </Text>
-        </VStack>
+        <Disclaimer />
       </Section>
 
-      <Section title="Data">
-        <Card>
-          <Text variant="body">
-            {synced
-              ? 'People, medicines and dose history are saved to your account, so they appear on every device you sign in on, and kept on this device so Dawa works offline. Signing in sends your email to WorkOS, which runs Dawa accounts. Medicine names are looked up in the public drug databases above.'
-              : signedIn
-                ? 'People, medicines and dose history are stored only on this device, kept apart for each account. Signing in sends your email to WorkOS, which runs Dawa accounts. Medicine names are looked up in the public drug databases above.'
-                : 'Everything is stored only on this device. Nothing is sent anywhere except medicine names, which are looked up in the public drug databases above.'}
-          </Text>
-          <Text variant="bodySmall">
-            If you ask about published studies, the medicine name and your question are sent to Grok. A person&apos;s name,
-            doses and allergies are not.
-          </Text>
-          {authStatus === 'disabled' && __DEV__ ? (
-            <Text variant="bodySmall">Accounts are off in this build. Set EXPO_PUBLIC_WORKOS_CLIENT_ID to turn on sign-in.</Text>
-          ) : null}
-        </Card>
-        <VStack gap="xs">
-          <Button
-            title="Export data"
-            kind="secondary"
-            icon="download-outline"
-            loading={exporting}
+      <Section title="Your data">
+        <Text variant="body">
+          {synced
+            ? 'Saved to your account, so it appears on every device you sign in on, and kept on this device so Dawa works offline.'
+            : signedIn
+              ? 'Stored only on this device, kept apart for each account.'
+              : 'Stored only on this device.'}
+        </Text>
+        <ListGroup>
+          <Disclosure title="What is sent, and where">
+            <Text variant="body">
+              {signedIn
+                ? 'Signing in sends your email to WorkOS, which runs Dawa accounts. Medicine names are looked up in the public drug databases above.'
+                : 'Nothing is sent anywhere except medicine names, which are looked up in the public drug databases above.'}
+            </Text>
+            <Text variant="body">
+              If you ask about published studies, the medicine name and your question are sent to Grok. A person&apos;s
+              name, doses and allergies are not.
+            </Text>
+            {authStatus === 'disabled' && __DEV__ ? (
+              <Text variant="bodySmall">
+                Accounts are off in this build. Set EXPO_PUBLIC_WORKOS_CLIENT_ID to turn on sign-in.
+              </Text>
+            ) : null}
+          </Disclosure>
+          <ListItem
+            leading={<Icon name="download-outline" size="lg" />}
+            title={exporting ? 'Exporting…' : 'Export data'}
+            subtitle="A JSON file of the people, medicines and dose history"
+            chevron={false}
+            disabled={exporting}
             accessibilityLabel="Export data as JSON"
             onPress={() => {
               void exportData();
             }}
           />
-          <Text variant="bodySmall" align="center">
-            A JSON file of the people, medicines and dose history, to keep or open in another system.
-          </Text>
-        </VStack>
+          <ListItem
+            leading={<Icon name="trash-outline" size="lg" tone="danger" />}
+            title="Erase all data"
+            subtitle="Deletes every person, medicine and dose record"
+            destructive
+            onPress={() => {
+              void askErase();
+            }}
+          />
+        </ListGroup>
         {exportError ? (
           <Notice tone="warning" icon="alert-circle-outline">
             {exportError}
           </Notice>
         ) : null}
-        <Button
-          title="Erase all data"
-          kind="danger"
-          icon="trash-outline"
-          onPress={async () => {
-            const where = synced
-              ? ' for this account will be deleted from this device and from your account'
-              : signedIn
-                ? ' for this account will be deleted from this device'
-                : ' will be deleted from this device';
-            if (await confirm('Erase all data?', `People, medicines and dose history${where}.`, 'Erase', true)) {
-              eraseAll();
-              clearDrugCache();
-              router.replace('/');
-            }
-          }}
-        />
       </Section>
       <Text variant="caption" tone="tertiary" align="center">{`Dawa ${Constants.expoConfig?.version ?? ''}`}</Text>
     </Screen>
