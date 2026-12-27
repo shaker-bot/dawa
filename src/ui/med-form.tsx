@@ -3,7 +3,7 @@ import { useState } from 'react';
 import type { Medication, Schedule, Supply } from '@/lib/model';
 import { parseDoseUnits } from '@/lib/schedule';
 
-import { Button, Card, HStack, Section, Text, TextField, VStack } from './kit';
+import { Button, Card, FormActions, HStack, Section, Text, TextField, VStack } from './kit';
 import { ScheduleEditor, scheduleError } from './schedule-editor';
 
 export interface MedFormValue {
@@ -114,7 +114,9 @@ export function MedForm({
         </Card>
       </Section>
 
-      <Button title={submitLabel} onPress={submit} />
+      <FormActions>
+        <Button title={submitLabel} onPress={submit} />
+      </FormActions>
     </VStack>
   );
 }

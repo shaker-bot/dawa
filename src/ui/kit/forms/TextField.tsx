@@ -81,7 +81,8 @@ export function TextField({ label, hint, error, grow, accessory, ...input }: Tex
 
 const styles = StyleSheet.create({
   field: { gap: space.xs + space.xxs },
-  grow: { flex: 1 },
+  // An input has a built-in minimum width in browsers, which would push an accessory out of a narrow card.
+  grow: { flex: 1, minWidth: 0 },
   input: {
     borderWidth: 1.5,
     borderRadius: radius.md,

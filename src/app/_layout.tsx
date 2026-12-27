@@ -9,7 +9,9 @@ import { useAuth } from '@/store/auth';
 import { useCare } from '@/store/care';
 import { useDrugCache } from '@/store/drugs';
 import { useAppFonts } from '@/ui/fonts';
-import { family, typeScale, useColors, useScheme } from '@/ui/theme';
+import { ConfirmHost } from '@/ui/kit';
+import { SideRail } from '@/ui/side-rail';
+import { family, typeScale, useColors, useScheme, useWide } from '@/ui/theme';
 
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
 configureReminderHandling();
@@ -70,6 +72,7 @@ export default function RootLayout() {
   // While the saved session loads, keep the requested screen (hidden under the cover below) so a
   // reload or deep link stays where it was. Only a confirmed sign-out switches to sign-in.
   const showApp = status !== 'signed-out';
+  const wide = useWide();
   useReminderSync(dataReady && showApp);
   useApplyAppearance(scheme, c.background);
 
@@ -86,33 +89,47 @@ export default function RootLayout() {
   return (
     <ThemeProvider value={theme}>
       <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
-      <Stack
-        screenOptions={{
-          headerTintColor: c.primary,
-          headerTitleStyle: { color: c.text, fontFamily: family.bold, fontSize: typeScale.heading.fontSize },
-          headerBackTitleStyle: { fontFamily: family.medium, fontSize: typeScale.body.fontSize },
-          headerStyle: { backgroundColor: c.background },
-          headerShadowVisible: false,
-          contentStyle: { backgroundColor: c.background },
-          headerBackTitle: 'Back',
-        }}>
-        <Stack.Protected guard={showApp} redirectTo="sign-in">
-          <Stack.Screen name="(tabs)" options={{ headerShown: false, title: 'Today' }} />
-          <Stack.Screen name="person/new" options={{ title: 'Add a person', presentation: 'modal' }} />
-          <Stack.Screen name="person/[id]/index" options={{ title: '' }} />
-          <Stack.Screen name="person/[id]/edit" options={{ title: 'Edit person', presentation: 'modal' }} />
-          <Stack.Screen name="person/[id]/safety" options={{ title: 'Safety check' }} />
-          <Stack.Screen name="med/add" options={{ title: 'Add a medicine' }} />
-          <Stack.Screen name="med/[id]/index" options={{ title: '' }} />
-          <Stack.Screen name="med/[id]/edit" options={{ title: 'Edit medicine', presentation: 'modal' }} />
-        </Stack.Protected>
-        <Stack.Protected guard={!showApp} redirectTo="(tabs)">
-          <Stack.Screen name="sign-in" options={{ headerShown: false, title: 'Sign in' }} />
-        </Stack.Protected>
-        <Stack.Screen name="callback" options={{ headerShown: false }} />
-      </Stack>
+      <View style={styles.shell}>
+        {/* The rail takes this slot on wide screens only. The Stack stays in the next one either way. */}
+        {wide && showApp && ready ? <SideRail /> : null}
+        <View style={styles.main}>
+          <Stack
+            screenOptions={{
+              // Wide screens keep the side rail instead: each page draws its own Back link (Screen's `nav`).
+              headerShown: !wide,
+              headerTintColor: c.primary,
+              headerTitleStyle: { color: c.text, fontFamily: family.bold, fontSize: typeScale.heading.fontSize },
+              headerBackTitleStyle: { fontFamily: family.medium, fontSize: typeScale.body.fontSize },
+              headerStyle: { backgroundColor: c.background },
+              headerShadowVisible: false,
+              contentStyle: { backgroundColor: c.background },
+              headerBackTitle: 'Back',
+            }}>
+            <Stack.Protected guard={showApp} redirectTo="sign-in">
+              <Stack.Screen name="(tabs)" options={{ headerShown: false, title: 'Today' }} />
+              <Stack.Screen name="person/new" options={{ title: 'Add a person', presentation: 'modal' }} />
+              <Stack.Screen name="person/[id]/index" options={{ title: '' }} />
+              <Stack.Screen name="person/[id]/edit" options={{ title: 'Edit person', presentation: 'modal' }} />
+              <Stack.Screen name="person/[id]/safety" options={{ title: 'Safety check' }} />
+              <Stack.Screen name="med/add" options={{ title: 'Add a medicine' }} />
+              <Stack.Screen name="med/[id]/index" options={{ title: '' }} />
+              <Stack.Screen name="med/[id]/edit" options={{ title: 'Edit medicine', presentation: 'modal' }} />
+            </Stack.Protected>
+            <Stack.Protected guard={!showApp} redirectTo="(tabs)">
+              <Stack.Screen name="sign-in" options={{ headerShown: false, title: 'Sign in' }} />
+            </Stack.Protected>
+            <Stack.Screen name="callback" options={{ headerShown: false }} />
+          </Stack>
+        </View>
+      </View>
+      <ConfirmHost />
       {/* Covers the first frame on the web, where there is no splash screen, until saved data and fonts have loaded. */}
       {!ready ? <View style={[StyleSheet.absoluteFill, { backgroundColor: c.background }]} /> : null}
     </ThemeProvider>
   );
 }
+
+const styles = StyleSheet.create({
+  shell: { flex: 1, flexDirection: 'row' },
+  main: { flex: 1, minWidth: 0 },
+});

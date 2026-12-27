@@ -56,6 +56,8 @@ export interface StrengthStyle {
   label: string;
   explanation: string;
   tone: Tone;
+  /** Marks a finding of this strength, so the level reads without colour. */
+  icon: IconName;
 }
 
 /** How each wording strength is shown. These describe label wording, not clinical severity. */
@@ -66,24 +68,28 @@ export function strengthStyle(strength: Strength): StrengthStyle {
         label: 'Strong warning',
         explanation: 'The label says to avoid this, or that it is contraindicated or not recommended.',
         tone: 'danger',
+        icon: 'alert-circle',
       };
     case 'caution':
       return {
         label: 'Caution',
         explanation: 'The label describes an effect, a risk, or a need to monitor or adjust the dose.',
         tone: 'warning',
+        icon: 'warning-outline',
       };
     case 'mentioned':
       return {
         label: 'Mentioned',
         explanation: 'The label mentions it without saying what to do.',
         tone: 'neutral',
+        icon: 'chatbox-ellipses-outline',
       };
     case 'no-effect':
       return {
         label: 'Studied: no significant effect',
         explanation: 'The label says this combination was studied and no meaningful effect was found.',
         tone: 'success',
+        icon: 'checkmark-circle-outline',
       };
   }
 }

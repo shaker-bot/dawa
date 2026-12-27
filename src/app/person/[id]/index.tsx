@@ -1,10 +1,10 @@
-import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo } from 'react';
 
 import { daysOfSupply, describeSchedule, needsRefill, shortName } from '@/lib/schedule';
 import { useCare } from '@/store/care';
 import { useSafetyCheck } from '@/store/drugs';
-import { Disclaimer, FindingCard } from '@/ui/drug-info';
+import { Disclaimer, FindingList } from '@/ui/drug-info';
 import {
   Avatar,
   Button,
@@ -20,9 +20,11 @@ import {
   Text,
   VStack,
 } from '@/ui/kit';
+import { useColumns } from '@/ui/theme';
 
 export default function PersonScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const columns = useColumns();
   const person = useCare((s) => s.people.find((p) => p.id === id));
   const allMeds = useCare((s) => s.meds);
   const meds = useMemo(() => allMeds.filter((m) => m.personId === id), [allMeds, id]);
@@ -32,7 +34,7 @@ export default function PersonScreen() {
 
   if (!person) {
     return (
-      <Screen>
+      <Screen nav={{ title: 'Person', backHref: '/people', backLabel: 'People' }}>
         <Text variant="body" tone="secondary">
           This person was removed.
         </Text>
@@ -43,35 +45,63 @@ export default function PersonScreen() {
   const important = findings.filter((f) => f.strength === 'avoid' || f.strength === 'caution');
   const addMedicine = () => router.push({ pathname: '/med/add', params: { personId: person.id } });
 
-  return (
-    <Screen>
-      <Stack.Screen
-        options={{
-          title: person.name,
-          headerRight: () => <Button title="Edit" kind="ghost" size="sm" onPress={() => router.push(`/person/${person.id}/edit`)} />,
-        }}
-      />
+  const facts = (
+    <ListGroup>
+      <Fact label="Allergies">
+        {person.allergies.length ? (
+          person.allergies.join(', ')
+        ) : (
+          <Text variant="body" tone="secondary" grow>
+            None recorded
+          </Text>
+        )}
+      </Fact>
+      {person.notes ? <Fact label="Notes">{person.notes}</Fact> : null}
+    </ListGroup>
+  );
 
+  const stoppedList =
+    stopped.length > 0 ? (
+      <Section title="Stopped">
+        <ListGroup>
+          {stopped.map((m) => (
+            <ListItem
+              key={m.id}
+              title={shortName(m.name)}
+              subtitle="Not checked for interactions"
+              onPress={() => router.push(`/med/${m.id}`)}
+            />
+          ))}
+        </ListGroup>
+      </Section>
+    ) : null;
+
+  return (
+    <Screen
+      nav={{
+        title: person.name,
+        heading: false,
+        backHref: '/people',
+        backLabel: 'People',
+        action: <Button title="Edit" kind="ghost" size="sm" onPress={() => router.push(`/person/${person.id}/edit`)} />,
+      }}
+      aside={
+        columns ? (
+          <>
+            {facts}
+            {stoppedList}
+          </>
+        ) : undefined
+      }>
       <PageHeader
         leading={<Avatar name={person.name} color={person.color} size="lg" />}
         title={person.name}
         subtitle={`${active.length} ${active.length === 1 ? 'medicine' : 'medicines'}`}
       />
 
-      <ListGroup>
-        <Fact label="Allergies">
-          {person.allergies.length ? (
-            person.allergies.join(', ')
-          ) : (
-            <Text variant="body" tone="secondary" grow>
-              None recorded
-            </Text>
-          )}
-        </Fact>
-        {person.notes ? <Fact label="Notes">{person.notes}</Fact> : null}
-      </ListGroup>
+      {columns ? null : facts}
 
-      <Section title="Medicines" action={<Button title="Add" icon="add" kind="ghost" size="sm" onPress={addMedicine} />}>
+      <Section title="Medicines" action={<Button title="Add" icon="add" kind="tonal" size="sm" onPress={addMedicine} />}>
         {active.length === 0 ? (
           <EmptyState
             icon="medkit-outline"
@@ -126,13 +156,12 @@ export default function PersonScreen() {
                   : 'The FDA labels of these medicines do not mention each other.'}
             </Notice>
           ) : null}
-          {important.slice(0, 3).map((f) => (
-            <FindingCard key={f.id} finding={f} />
-          ))}
+          <FindingList findings={important.slice(0, 3)} />
           {important.length > 3 ? (
             <Button
               title={`See all ${findings.length} findings`}
               kind="secondary"
+              self="start"
               onPress={() => router.push(`/person/${person.id}/safety`)}
             />
           ) : null}
@@ -140,21 +169,7 @@ export default function PersonScreen() {
         </Section>
       ) : null}
 
-      {stopped.length > 0 ? (
-        <Section title="Stopped">
-          <ListGroup>
-            {stopped.map((m) => (
-              <ListItem
-                key={m.id}
-                title={shortName(m.name)}
-                subtitle="Not checked for interactions"
-                onPress={() => router.push(`/med/${m.id}`)}
-              />
-            ))}
-          </ListGroup>
-        </Section>
-      ) : null}
-
+      {columns ? null : stoppedList}
     </Screen>
   );
 }

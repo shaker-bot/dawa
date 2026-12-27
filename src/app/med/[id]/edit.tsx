@@ -12,7 +12,7 @@ export default function EditMedicineScreen() {
 
   if (!med) {
     return (
-      <Screen>
+      <Screen nav={{ title: 'Edit medicine', backHref: '/people', backLabel: 'People' }}>
         <Text variant="body" tone="secondary">
           This medicine was removed.
         </Text>
@@ -20,9 +20,10 @@ export default function EditMedicineScreen() {
     );
   }
 
+  const name = shortName(med.name);
   return (
-    <Screen>
-      <Text variant="title">{shortName(med.name)}</Text>
+    <Screen nav={{ title: 'Edit medicine', backHref: `/med/${med.id}`, backLabel: name }}>
+      <Text variant="heading">{name}</Text>
       <MedForm
         initial={med}
         productName={med.name}

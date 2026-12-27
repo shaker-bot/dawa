@@ -105,7 +105,7 @@ function ReadingSection({ section }: { section: ExplainSection }) {
   return (
     <VStack gap="sm" style={styles.reading}>
       <HStack gap="sm">
-        <Text variant="heading" grow>
+        <Text variant="subhead" grow>
           {section.title}
         </Text>
         {section.forPatients ? <Badge label="For patients" tone="primary" /> : null}

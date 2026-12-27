@@ -7,7 +7,7 @@ import { PersonForm } from '@/ui/person-form';
 export default function NewPersonScreen() {
   const addPerson = useCare((s) => s.addPerson);
   return (
-    <Screen>
+    <Screen nav={{ title: 'Add a person', backHref: '/people', backLabel: 'People' }}>
       <PersonForm
         submitLabel="Save"
         onSubmit={(value) => {

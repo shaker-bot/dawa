@@ -1,13 +1,25 @@
 import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import type { Excerpt, Finding } from '@/lib/drugs/interactions';
 import type { DrugProfile } from '@/lib/drugs/types';
 
-import { Badge, Card, Disclosure, HStack, InlineButton, ListGroup, Notice, Text, TextLink, VStack } from './kit';
+import {
+  Card,
+  Clamp,
+  Disclosure,
+  HStack,
+  Icon,
+  InlineButton,
+  ListGroup,
+  Notice,
+  Text,
+  TextLink,
+  VStack,
+} from './kit';
 import { FadeIn } from './motion';
-import { radius, space, strengthStyle, useColors } from './theme';
+import { radius, size, space, strengthStyle, toneColors, typeScale, useColors } from './theme';
 
 export function openLink(url: string) {
   WebBrowser.openBrowserAsync(url).catch(() => undefined);
@@ -40,30 +52,47 @@ const KIND_LABEL: Record<Finding['kind'], string> = {
   allergy: 'Allergy',
 };
 
-export function FindingCard({
+/**
+ * One interaction finding, as a row in a FindingList: an icon for its level, the pair of medicines,
+ * what the labels say in a sentence, and the quoted passages on request.
+ */
+function FindingRow({
   finding,
-  startOpen = false,
+  showLevel,
+  startOpen,
   onExplain,
 }: {
   finding: Finding;
-  startOpen?: boolean;
-  /** Opens the explanation pane for this finding. */
+  showLevel: boolean;
+  startOpen: boolean;
   onExplain?: () => void;
 }) {
+  const c = useColors();
   const s = strengthStyle(finding.strength);
+  const { fg } = toneColors(s.tone, c);
   const [open, setOpen] = useState(startOpen);
   const excerptCount = finding.evidence.reduce((n, e) => n + e.excerpts.length, 0);
 
   return (
-    <Card>
-      <HStack gap="sm" justify="between" wrap>
-        <Badge label={s.label} tone={s.tone} />
-        <Text variant="caption">{KIND_LABEL[finding.kind]}</Text>
-      </HStack>
+    <View style={styles.finding} accessibilityLabel={showLevel ? undefined : `${s.label}: ${finding.title}`}>
       <VStack gap="xs">
-        <Text variant="heading">{finding.title}</Text>
-        <Text variant="body">{finding.summary}</Text>
+        <HStack gap="sm" align="start">
+          <Icon name={s.icon} size="md" color={fg} style={styles.findingIcon} />
+          <Text variant="subhead" grow>
+            {finding.title}
+          </Text>
+        </HStack>
+        <Text variant="caption">
+          {showLevel ? (
+            <Text variant="caption" color={fg} weight="semibold">
+              {s.label}
+            </Text>
+          ) : null}
+          {showLevel ? ' · ' : ''}
+          {KIND_LABEL[finding.kind]}
+        </Text>
       </VStack>
+      <Text variant="body">{finding.summary}</Text>
       {onExplain || excerptCount > 0 ? (
         <HStack gap="xl" wrap style={styles.actions}>
           {onExplain ? <InlineButton icon="book-outline" label="Explain this" onPress={onExplain} /> : null}
@@ -93,7 +122,39 @@ export function FindingCard({
             </FadeIn>
           ))
         : null}
-    </Card>
+    </View>
+  );
+}
+
+/**
+ * Interaction findings as one sheet with a rule between each, rather than a card per finding. Pass
+ * `showLevel={false}` where a heading above already names the level they share.
+ */
+export function FindingList({
+  findings,
+  showLevel = true,
+  startOpen = false,
+  onExplain,
+}: {
+  findings: Finding[];
+  showLevel?: boolean;
+  startOpen?: boolean;
+  /** Opens the explanation pane for a finding. */
+  onExplain?: (finding: Finding) => void;
+}) {
+  if (findings.length === 0) return null;
+  return (
+    <ListGroup>
+      {findings.map((f) => (
+        <FindingRow
+          key={f.id}
+          finding={f}
+          showLevel={showLevel}
+          startOpen={startOpen}
+          onExplain={onExplain ? () => onExplain(f) : undefined}
+        />
+      ))}
+    </ListGroup>
   );
 }
 
@@ -112,14 +173,12 @@ export function SideEffects({ profile }: { profile: DrugProfile }) {
     <VStack gap="md">
       {label.boxedWarning ? (
         <Notice tone="danger" icon="warning-outline" title="Boxed warning">
-          <Text variant="body" selectable>
-            {label.boxedWarning}
-          </Text>
+          <Clamp moreLabel="Read the whole warning">{label.boxedWarning}</Clamp>
         </Notice>
       ) : null}
       {label.commonSideEffects ? (
-        <Card>
-          <Text variant="heading">Most common side effects</Text>
+        <Card gap="xs">
+          <Text variant="subhead">Most common side effects</Text>
           <Text variant="body" selectable>
             {label.commonSideEffects}
           </Text>
@@ -158,7 +217,10 @@ export function Disclaimer() {
 
 const styles = StyleSheet.create({
   match: { borderRadius: radius.xs },
+  finding: { padding: space.lg, gap: space.sm },
+  // Centres the icon on the first line of the title.
+  findingIcon: { marginTop: (typeScale.subhead.lineHeight - size.icon.md) / 2 },
   evidence: { gap: space.sm },
-  // The inline buttons are touch-sized; this pulls the card's bottom edge back to the text.
+  // The inline buttons are touch-sized; this pulls the row's bottom edge back to the text.
   actions: { marginBottom: -space.sm },
 });

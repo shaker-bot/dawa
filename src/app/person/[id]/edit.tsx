@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 
 import { useCare } from '@/store/care';
-import { Button, confirm, Screen, Text } from '@/ui/kit';
+import { confirm, Icon, ListGroup, ListItem, Screen, Text } from '@/ui/kit';
 import { PersonForm } from '@/ui/person-form';
 
 export default function EditPersonScreen() {
@@ -12,7 +12,7 @@ export default function EditPersonScreen() {
 
   if (!person) {
     return (
-      <Screen>
+      <Screen nav={{ title: 'Edit person', backHref: '/people', backLabel: 'People' }}>
         <Text variant="body" tone="secondary">
           This person was removed.
         </Text>
@@ -21,7 +21,7 @@ export default function EditPersonScreen() {
   }
 
   return (
-    <Screen>
+    <Screen nav={{ title: 'Edit person', backHref: `/person/${person.id}`, backLabel: person.name }}>
       <PersonForm
         initial={person}
         submitLabel="Save changes"
@@ -30,23 +30,26 @@ export default function EditPersonScreen() {
           router.back();
         }}
       />
-      <Button
-        title={`Remove ${person.name}`}
-        kind="danger"
-        icon="trash-outline"
-        onPress={async () => {
-          const ok = await confirm(
-            `Remove ${person.name}?`,
-            'Their medicines and dose history will be deleted.',
-            'Remove',
-            true,
-          );
-          if (ok) {
-            removePerson(person.id);
-            router.dismissAll();
-          }
-        }}
-      />
+      <ListGroup>
+        <ListItem
+          leading={<Icon name="trash-outline" size="lg" tone="danger" />}
+          title={`Remove ${person.name}`}
+          subtitle="Deletes their medicines and dose history too"
+          destructive
+          onPress={async () => {
+            const ok = await confirm(
+              `Remove ${person.name}?`,
+              'Their medicines and dose history will be deleted.',
+              'Remove',
+              true,
+            );
+            if (ok) {
+              removePerson(person.id);
+              router.dismissTo('/people');
+            }
+          }}
+        />
+      </ListGroup>
     </Screen>
   );
 }
